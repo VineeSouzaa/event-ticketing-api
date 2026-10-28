@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -6,6 +7,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  Unique,
 } from 'typeorm';
 import { TicketTier } from '../core/entities/ticket-tier.entity';
 import { User } from '../core/entities/user.entity';
@@ -19,10 +21,13 @@ export enum ReservationStatus {
   PAID = 'paid',
   EXPIRED = 'expired',
   CANCELLED = 'cancelled',
+  REFUND_REQUIRED = 'refund_required',
 }
 
 @Entity('reservations')
 @Index(['status', 'expiresAt']) // the expiry job scans for pending reservations past expiresAt
+@Check('"quantity" >= 1 AND "quantity" <= 6')
+@Unique('UQ_reservations_user_idempotency_key', ['userId', 'idempotencyKey'])
 export class Reservation {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -44,12 +49,16 @@ export class Reservation {
   @Column({ type: 'int' })
   quantity: number;
 
-  @Column({ type: 'enum', enum: ReservationStatus, default: ReservationStatus.PENDING })
+  @Column({
+    type: 'enum',
+    enum: ReservationStatus,
+    default: ReservationStatus.PENDING,
+  })
   status: ReservationStatus;
 
   // Client-supplied, deduped on — prevents a double-click or network retry from decrementing
   // availability twice for what the caller considers one request. See reservations/README.md.
-  @Column({ name: 'idempotency_key', unique: true })
+  @Column({ name: 'idempotency_key' })
   idempotencyKey: string;
 
   @CreateDateColumn({ name: 'created_at' })
