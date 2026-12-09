@@ -42,6 +42,15 @@ export class Env {
   @Type(() => Number)
   DATABASE_POOL_MAX = 10;
 
+  // Sign-up / sign-in attempts allowed per IP per minute. 5 everywhere by default; raised only for
+  // a load-test run, whose VUs all sign in from one machine in k6 setup(). The guard is never
+  // switched off, only tuned (learning path, Phase 3).
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  @Type(() => Number)
+  AUTH_THROTTLE_LIMIT = 5;
+
   @IsUrl(url(['mongodb', 'mongodb+srv']))
   MONGO_URL!: string;
 

@@ -13,6 +13,17 @@ describe('validateEnv', () => {
     expect(env.PORT).toBe(3000);
     expect(env.WEB_ORIGIN).toBeUndefined();
     expect(env.DATABASE_POOL_MAX).toBe(10);
+    expect(env.AUTH_THROTTLE_LIMIT).toBe(5);
+  });
+
+  it('accepts a raised AUTH_THROTTLE_LIMIT and rejects zero', () => {
+    expect(
+      validateEnv({ ...valid, AUTH_THROTTLE_LIMIT: '1000' })
+        .AUTH_THROTTLE_LIMIT,
+    ).toBe(1000);
+    expect(() => validateEnv({ ...valid, AUTH_THROTTLE_LIMIT: '0' })).toThrow(
+      /AUTH_THROTTLE_LIMIT/,
+    );
   });
 
   it('converts DATABASE_POOL_MAX from string to number', () => {
