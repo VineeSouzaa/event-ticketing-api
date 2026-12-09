@@ -12,6 +12,22 @@ describe('validateEnv', () => {
     const env = validateEnv(valid);
     expect(env.PORT).toBe(3000);
     expect(env.WEB_ORIGIN).toBeUndefined();
+    expect(env.DATABASE_POOL_MAX).toBe(10);
+  });
+
+  it('converts DATABASE_POOL_MAX from string to number', () => {
+    expect(
+      validateEnv({ ...valid, DATABASE_POOL_MAX: '25' }).DATABASE_POOL_MAX,
+    ).toBe(25);
+  });
+
+  it('rejects a DATABASE_POOL_MAX of zero or not a number', () => {
+    expect(() => validateEnv({ ...valid, DATABASE_POOL_MAX: '0' })).toThrow(
+      /DATABASE_POOL_MAX/,
+    );
+    expect(() => validateEnv({ ...valid, DATABASE_POOL_MAX: 'many' })).toThrow(
+      /DATABASE_POOL_MAX/,
+    );
   });
 
   it('converts PORT from string to number', () => {

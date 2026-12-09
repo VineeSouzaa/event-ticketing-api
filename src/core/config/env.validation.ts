@@ -32,6 +32,16 @@ export class Env {
   @IsUrl(url(['postgres', 'postgresql']))
   DATABASE_URL!: string;
 
+  // Size of the Postgres connection pool. 10 is the `pg` driver default the app used before this
+  // was configurable. Kept as a variable so load tests can vary it without a code change; the real
+  // number is chosen from k6 measurements, not guessed (learning path, Phase 3 decision 3c).
+  // The upper bound stays under Postgres's default max_connections (100).
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  @Type(() => Number)
+  DATABASE_POOL_MAX = 10;
+
   @IsUrl(url(['mongodb', 'mongodb+srv']))
   MONGO_URL!: string;
 
