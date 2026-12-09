@@ -3,6 +3,7 @@ import {
   IsInt,
   IsOptional,
   IsUrl,
+  MinLength,
   Max,
   Min,
   validateSync,
@@ -45,6 +46,14 @@ export class Env {
 
   @IsUrl(url(['redis', 'rediss']))
   REDIS_URL!: string;
+
+  @MinLength(32)
+  PAYMENT_WEBHOOK_SECRET!: string;
+
+  @IsInt()
+  @Min(100)
+  @Type(() => Number)
+  HOLD_SWEEP_INTERVAL_MS = 5000;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {

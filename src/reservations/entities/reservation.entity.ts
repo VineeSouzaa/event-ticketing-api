@@ -63,4 +63,7 @@ export class Reservation {
 
   @Column({ name: 'paid_at', type: 'timestamptz', nullable: true })
   paidAt: Date | null;
+
+  @Column({ name: 'payment_id', type: 'varchar', nullable: true })
+  paymentId: string | null;
 }

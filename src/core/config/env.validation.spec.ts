@@ -5,6 +5,7 @@ const valid = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5435/db',
   MONGO_URL: 'mongodb://user:pass@localhost:27017/db?authSource=admin',
   REDIS_URL: 'redis://localhost:6379',
+  PAYMENT_WEBHOOK_SECRET: 'x'.repeat(32),
 };
 
 describe('validateEnv', () => {
@@ -48,6 +49,12 @@ describe('validateEnv', () => {
   it('accepts WEB_ORIGIN when it is a URL', () => {
     const env = validateEnv({ ...valid, WEB_ORIGIN: 'http://localhost:3001' });
     expect(env.WEB_ORIGIN).toBe('http://localhost:3001');
+  });
+
+  it('rejects a short PAYMENT_WEBHOOK_SECRET', () => {
+    expect(() =>
+      validateEnv({ ...valid, PAYMENT_WEBHOOK_SECRET: 'short' }),
+    ).toThrow(/PAYMENT_WEBHOOK_SECRET/);
   });
 
   it('reports every problem at once, not just the first', () => {

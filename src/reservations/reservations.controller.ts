@@ -2,7 +2,10 @@ import {
   Body,
   Controller,
   Headers,
+  HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
   Res,
 } from '@nestjs/common';
@@ -85,5 +88,32 @@ export class ReservationsController {
     );
     res.status(replayed ? HttpStatus.OK : HttpStatus.CREATED);
     return reservation;
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  @ApiOkResponse({
+    type: ReservationDto,
+    description: 'Cancelled, now or by an earlier request',
+  })
+  @ApiNotFoundResponse({
+    type: ErrorResponseDto,
+    description: 'RESERVATION_NOT_FOUND',
+  })
+  @ApiConflictResponse({
+    type: ErrorResponseDto,
+    description: 'INVALID_RESERVATION_STATE',
+  })
+  cancel(
+    @CurrentUser() user: User,
+    @Param(
+      'id',
+      new ParseUUIDPipe({
+        exceptionFactory: () => new AppException('VALIDATION_FAILED'),
+      }),
+    )
+    id: string,
+  ): Promise<ReservationDto> {
+    return this.reservationsService.cancel(user.id, id);
   }
 }
