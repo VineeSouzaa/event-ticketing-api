@@ -15,7 +15,6 @@ export enum EventStatus {
   CANCELLED = 'cancelled',
 }
 
-// Backs the home listing: published events ordered by (starts_at, id), keyset-paginated.
 @Entity('events')
 @Index('IDX_events_status_starts_at_id', ['status', 'startsAt', 'id'])
 export class Event {

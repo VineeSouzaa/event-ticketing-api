@@ -5,14 +5,11 @@ import { App } from 'supertest/types';
 
 import { AppModule } from './../src/app.module';
 
-// Runs against throwaway Postgres/Mongo containers started by test/support/global-setup.e2e.ts.
-// Each run uses a unique email, so no cleanup is needed.
 describe('Auth (e2e)', () => {
   let app: INestApplication<App>;
   const email = `e2e-${Date.now()}@example.com`;
   const password = 'senha-bem-longa-1';
-  // The package refuses state-changing requests whose Origin differs from the app's own host,
-  // so the app listens on a real (ephemeral) port and requests send that same origin.
+  // why: state-changing requests need the app own Origin, hence a real port.
   let origin: string;
 
   const http = () => request(origin);
@@ -76,7 +73,6 @@ describe('Auth (e2e)', () => {
   });
 
   it('signs in, serves /auth/me with the cookie, and ends the session on sign-out', async () => {
-    // The cookie is Secure (__Host-sid), so a cookie jar would not resend it over plain HTTP.
     const signIn = await post('/auth/sign-in')
       .send({ email, password })
       .expect(200);

@@ -11,10 +11,6 @@ import {
 } from 'typeorm';
 import { Event } from './event.entity';
 
-// The hot entity: `available` is read heavily (cached in Redis, see core/cache) and written
-// through an atomic conditional UPDATE (see core/database) — never decremented via a
-// read-then-write round trip. The CHECK constraints are a second, database-level guarantee on
-// top of that application-level logic, not a replacement for it.
 @Entity('ticket_tiers')
 @Check(`"available" >= 0`)
 @Check(`"available" <= "total_quantity"`)

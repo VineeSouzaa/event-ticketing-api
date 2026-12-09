@@ -2,15 +2,6 @@ import { PasswordHasher } from '@nestjs/authentication';
 
 import dataSource from './data-source';
 
-// Load-test data only. Run with `pnpm seed:load` before every k6 run: it is idempotent and resets
-// the load tier, so each run starts from the same state and results are comparable.
-//   - LOAD_USERS users `load-user-NNN@example.com`, all with LOAD_PASSWORD (k6 signs them in once,
-//     in setup());
-//   - one published event with one tier of LOAD_TIER_QUANTITY units;
-//   - reset: deletes every reservation on that tier and puts `available` back to the total.
-// Prints the tier id for the k6 script (TIER_ID).
-//
-// Local credentials for a throwaway dataset, same spirit as the dev seed's test user.
 export const LOAD_USERS = 200;
 export const LOAD_PASSWORD = 'load-test-password-1';
 const LOAD_EVENT_NAME = 'Load Test Event';
@@ -20,8 +11,6 @@ const emailOf = (n: number) =>
   `load-user-${String(n).padStart(3, '0')}@example.com`;
 
 async function seedUsers() {
-  // One hash shared by every load user: hashing is slow on purpose, and 200 identical passwords
-  // need only one.
   const hash = await new PasswordHasher().hash(LOAD_PASSWORD);
   const emails = Array.from({ length: LOAD_USERS }, (_, i) => emailOf(i + 1));
   const inserted = await dataSource.query<{ id: string }[]>(

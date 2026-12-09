@@ -5,15 +5,12 @@ import { TicketTier } from '../entities/ticket-tier.entity';
 import { User } from '../entities/user.entity';
 import dataSource from './data-source';
 
-// Local dev data only. Run with `pnpm seed`; safe to re-run — rows that already exist (user by
-// email, event by name) are skipped, so it never resets `available` on a tier mid-testing.
 const TEST_USER = {
   email: 'test@example.com',
   name: 'Test User',
   password: 'password1234',
 };
 
-// Starts at a round hour (America/Sao_Paulo is UTC-3 with no DST) so the UI shows e.g. 21:00.
 const daysFromNow = (days: number, hourLocal = 21) => {
   const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
   date.setUTCHours(hourLocal + 3, 0, 0, 0);
@@ -61,7 +58,6 @@ const EVENTS = [
     city: 'São Paulo, SP',
     imageUrl: '/events/event-jazz.jpg',
     status: EventStatus.PUBLISHED,
-    // Deliberately tiny: handy for exercising the sold-out / concurrent-reservation paths.
     tiers: [{ name: 'Pista', price: '85.00', totalQuantity: 10 }],
   },
   {

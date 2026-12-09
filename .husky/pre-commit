@@ -1,2 +1,3 @@
+node scripts/check-comments.mjs
 pnpm lint
 pnpm test

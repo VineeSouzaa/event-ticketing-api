@@ -14,7 +14,6 @@ import {
   ListEventsQueryDto,
 } from './dto/events.dto';
 
-// Response DTOs are classes for Swagger; the objects we build are plain, so spreading is safe.
 type Plain<T> = { [K in keyof T]: T[K] };
 
 type Cursor = { startsAt: string; id: string };
@@ -37,13 +36,10 @@ export function decodeCursor(raw: string): Cursor {
     ) {
       return parsed;
     }
-  } catch {
-    // falls through to the error below
-  }
+  } catch {}
   throw new BadRequestException('Invalid cursor');
 }
 
-// `%` and `_` are wildcards in ILIKE — the user's search text must match literally.
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 
 const MIN_PRICE = `(SELECT MIN(t.price) FROM ticket_tiers t WHERE t.event_id = event.id)`;
@@ -62,7 +58,7 @@ export class EventsService {
       .andWhere('event.startsAt >= now()')
       .orderBy('event.startsAt', 'ASC')
       .addOrderBy('event.id', 'ASC')
-      .limit(query.limit + 1); // one extra row tells us whether another page exists
+      .limit(query.limit + 1);
 
     if (query.cursor) {
       const { startsAt, id } = decodeCursor(query.cursor);
@@ -117,8 +113,6 @@ export class EventsService {
     if (!event) {
       throw new NotFoundException('Event not found');
     }
-    // Read straight from Postgres for now; the Redis read-through cache goes in front of this
-    // once the availability slice exists (see CLAUDE.md).
     const tiers = event.ticketTiers.map(
       ({ id, name, price, totalQuantity, available }) => ({
         id,

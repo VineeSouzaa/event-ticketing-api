@@ -2,21 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 
 type ErrorDefinition = { status: HttpStatus; message: string };
 
-// The single place that decides which HTTP status each domain error uses. To change a status, edit
-// it here; nothing else hard-codes one.
-//
-// Clients (the frontend included) must branch on the string `code`, never on the numeric status:
-// the code is the contract and is exported to the OpenAPI spec as the `ErrorCode` enum, so the
-// generated client gets it as a type. Messages are English defaults for logs and debugging; the UI
-// maps `code` to its own text.
-//
-// Rule of thumb for the status:
-//   400  the request itself is malformed or fails validation
-//   422  well-formed, but contradicts something the client sent before (idempotency key reuse)
-//   409  the request is fine but conflicts with the CURRENT state (sold out, limit, expired, ...)
-//   404  the thing does not exist, or is not yours (the two look the same on purpose)
 export const ERRORS = {
-  // --- generic ---
   VALIDATION_FAILED: {
     status: HttpStatus.BAD_REQUEST,
     message: 'The request is invalid.',
@@ -34,7 +20,6 @@ export const ERRORS = {
     message: 'A required service is temporarily unavailable.',
   },
 
-  // --- catalog ---
   EVENT_NOT_FOUND: {
     status: HttpStatus.NOT_FOUND,
     message: 'Event not found.',
@@ -48,7 +33,6 @@ export const ERRORS = {
     message: 'This event is not on sale.',
   },
 
-  // --- reservations: create ---
   IDEMPOTENCY_KEY_REQUIRED: {
     status: HttpStatus.BAD_REQUEST,
     message: 'The Idempotency-Key header is required.',
@@ -66,7 +50,6 @@ export const ERRORS = {
     message: 'Ticket limit per user for this event exceeded.',
   },
 
-  // --- reservations: lifecycle ---
   RESERVATION_NOT_FOUND: {
     status: HttpStatus.NOT_FOUND,
     message: 'Reservation not found.',
@@ -80,7 +63,6 @@ export const ERRORS = {
     message: 'This action is not allowed in the reservation current state.',
   },
 
-  // --- payment webhook ---
   WEBHOOK_SIGNATURE_INVALID: {
     status: HttpStatus.UNAUTHORIZED,
     message: 'The webhook signature is invalid.',

@@ -7,10 +7,6 @@ import { DataSource } from 'typeorm';
 
 import { AppModule } from './../src/app.module';
 
-// HTTP layer of POST /reservations: auth, Idempotency-Key header, body validation, and the
-// sequential outcomes of a hold (created, tier not found, limit, sold out) with their error codes.
-// Concurrency (parallel holds, same-user races, reconciliation) is proven by integration tests
-// against ReservationsService, not here.
 describe('Reservations (e2e)', () => {
   let app: INestApplication<App>;
   let origin: string;
@@ -98,7 +94,6 @@ describe('Reservations (e2e)', () => {
   });
 
   describe('holds', () => {
-    // A fresh event per test, so per-user-per-event totals never leak between cases.
     const createTier = async (available: number) => {
       const [event] = await db.query<{ id: string }[]>(
         `INSERT INTO events (name, description, starts_at, venue, city, category, status)
@@ -159,7 +154,7 @@ describe('Reservations (e2e)', () => {
         'SELECT count(*)::int AS count FROM reservations WHERE ticket_tier_id = $1',
         [tierId],
       );
-      expect(count).toBe(0); // the INSERT was rolled back with the failed decrement
+      expect(count).toBe(0);
     });
 
     it('answers USER_EVENT_LIMIT_EXCEEDED past 6 tickets per event, even across tiers', async () => {
@@ -176,7 +171,7 @@ describe('Reservations (e2e)', () => {
 
       expect(res.body.code).toBe('USER_EVENT_LIMIT_EXCEEDED');
       expect(await availableOf(otherTier.id)).toBe(20);
-      await hold(otherTier.id, 2).expect(201); // exactly 6 is allowed
+      await hold(otherTier.id, 2).expect(201);
     });
   });
 });

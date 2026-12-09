@@ -198,7 +198,6 @@ describe('Reservation schema', () => {
     await expect(setQuantity(0)).rejects.toThrow(/violates check constraint/);
     await expect(setQuantity(7)).rejects.toThrow(/violates check constraint/);
 
-    // The boundaries are valid: the update has to really touch the row.
     expect((await setQuantity(1)).rowCount).toBe(1);
     expect((await setQuantity(6)).rowCount).toBe(1);
   });

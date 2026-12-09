@@ -16,7 +16,6 @@ import { ErrorResponseDto } from '../core/errors/error-response.dto';
 import { CreateReservationDto, ReservationDto } from './dto/reservations.dto';
 import { ReservationsService } from './reservations.service';
 
-// Upper bound for the client-supplied key; a UUID is 36 characters.
 const IDEMPOTENCY_KEY_MAX_LENGTH = 128;
 
 @ApiTags('reservations')

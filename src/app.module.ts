@@ -12,19 +12,14 @@ import { ReservationsModule } from './reservations/reservations.module';
 
 @Module({
   imports: [
-    // Fails the boot, listing every invalid variable, instead of failing later where it is used.
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
-    // Registers the global guard: every route requires a session unless marked @Public().
-    // Sessions live in the package's in-memory store for v1 (single instance, lost on
-    // restart) — hence allowInMemoryStorage. A Redis-backed SessionStore is the upgrade path.
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => {
         const webOrigin = config.get('WEB_ORIGIN', { infer: true });
         return {
           allowInMemoryStorage: true,
-          // The frontend lives on another origin: without this the package refuses its
-          // state-changing requests (sign-in, sign-out, ...) as cross-site.
+          // why: without this the auth package refuses state-changing requests from the frontend as cross-site.
           session: { trustedOrigins: webOrigin ? [webOrigin] : [] },
         };
       },

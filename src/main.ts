@@ -11,18 +11,16 @@ async function bootstrap() {
     new ValidationPipe({
       whitelist: true,
       forbidNonWhitelisted: true,
-      transform: true, // applies DTO defaults and @Transform (query-string numbers)
+      transform: true,
     }),
   );
 
-  // Credentials: the session cookie must travel on cross-origin calls from the frontend.
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   const webOrigin = config.get('WEB_ORIGIN', { infer: true });
   if (webOrigin) {
     app.enableCors({ origin: webOrigin, credentials: true });
   }
 
-  // The generated spec is the contract the frontend builds its typed client from.
   const document = SwaggerModule.createDocument(
     app,
     new DocumentBuilder()

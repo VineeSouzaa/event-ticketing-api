@@ -1,7 +1,5 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// "confirmed" was ambiguous (confirmed by whom? before or after payment?). The only transition
-// into it is the payment webhook, so the status and its timestamp are renamed to say so.
 export class RenameConfirmedToPaid1792300000000 implements MigrationInterface {
   name = 'RenameConfirmedToPaid1792300000000';
 

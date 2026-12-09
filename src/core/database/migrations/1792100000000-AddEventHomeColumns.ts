@@ -4,7 +4,6 @@ export class AddEventHomeColumns1792100000000 implements MigrationInterface {
   name = 'AddEventHomeColumns1792100000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
-    // Defaults only backfill rows that already exist; the entity declares none.
     await queryRunner.query(
       `ALTER TABLE "events" ADD "city" character varying NOT NULL DEFAULT ''`,
     );

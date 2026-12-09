@@ -10,15 +10,8 @@ import { AppException } from '../src/core/errors/app-exception';
 import { ErrorCode } from '../src/core/errors/error-codes';
 import { ReservationsService } from '../src/reservations/reservations.service';
 
-// Core thesis #1 (ET-2): under concurrent holds, a tier is never oversold and a user never passes
-// the per-event limit. Calls ReservationsService directly (no HTTP, no sign-in) against real
-// Postgres. Lives in the e2e suite because it boots the whole AppModule.
-//
-// Each test must fail when the protection it targets is removed (checked by mutation):
-//   - stock: drop `available >= :quantity` from the conditional UPDATE;
-//   - per-user limit: drop the user-row lock.
-// So every test also asserts WHY the losers failed: with the WHERE gone, the CHECK
-// (available >= 0) still rejects the oversell, and only the error code tells the two apart.
+// why: every test also asserts the error code of the losers: without the conditional WHERE, the
+// CHECK (available >= 0) still blocks the oversell and only the code tells the two apart.
 describe('Reservations under concurrency (e2e)', () => {
   let app: INestApplication<App>;
   let db: DataSource;
@@ -37,8 +30,6 @@ describe('Reservations under concurrency (e2e)', () => {
   afterAll(async () => {
     await app.close();
   });
-
-  // --- fixtures (parameterized: generated names may contain quotes, e.g. O'Connor) ---
 
   const createEvent = async () => {
     const [event] = await db.query<{ id: string }[]>(
@@ -66,15 +57,12 @@ describe('Reservations under concurrency (e2e)', () => {
        SELECT * FROM unnest($1::text[], $2::text[])
        RETURNING id`,
       [
-        // randomUUID keeps emails unique; faker alone can repeat within a batch.
         Array.from({ length: count }, () => `${randomUUID()}@example.com`),
         Array.from({ length: count }, () => faker.person.fullName()),
       ],
     );
     return rows.map((row) => row.id);
   };
-
-  // --- assertions ---
 
   const settle = async <T>(promises: Promise<T>[]) => {
     const results = await Promise.allSettled(promises);
@@ -85,7 +73,6 @@ describe('Reservations under concurrency (e2e)', () => {
     return { fulfilled, rejected };
   };
 
-  // Every loser must have failed for the expected domain reason, never a database error.
   const expectAllRejectedWith = (reasons: unknown[], code: ErrorCode) => {
     for (const reason of reasons) {
       expect(reason).toBeInstanceOf(AppException);
@@ -101,7 +88,6 @@ describe('Reservations under concurrency (e2e)', () => {
       )
     )[0].available;
 
-  // ADR v5, decision 6: available = total_quantity - quantity held by pending and paid reservations.
   const expectReconciled = async (tierId: string) => {
     const [row] = await db.query<
       { available: number; total: number; held: number }[]
@@ -118,8 +104,6 @@ describe('Reservations under concurrency (e2e)', () => {
     expect(row.available).toBeGreaterThanOrEqual(0);
     expect(row.available).toBe(row.total - row.held);
   };
-
-  // --- tests ---
 
   it('sells exactly the stock when many users race for one tier (AC #2)', async () => {
     const stock = 10;
@@ -143,7 +127,6 @@ describe('Reservations under concurrency (e2e)', () => {
   });
 
   it('never lets one user pass 6 tickets per event with simultaneous requests (AC #3)', async () => {
-    // Plenty of stock, so only the per-user limit can refuse a request.
     const tierId = await createTier(await createEvent(), 100);
     const [userId] = await createUsers(1);
 
@@ -163,8 +146,6 @@ describe('Reservations under concurrency (e2e)', () => {
   });
 
   it('keeps the counter reconciled after a mixed concurrent run (AC #4)', async () => {
-    // Mixed quantities, more demand than stock, and some users firing several requests at once:
-    // both protections are exercised in the same run.
     const eventId = await createEvent();
     const tierIds = [
       await createTier(eventId, 25),

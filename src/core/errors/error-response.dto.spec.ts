@@ -12,8 +12,6 @@ class ProbeController {
   probe() {}
 }
 
-// The frontend generates its client from this spec, so the named `ErrorCode` enum is part of the
-// contract: if it stops being published, the frontend loses its type.
 describe('ErrorResponseDto in the OpenAPI spec', () => {
   it('publishes ErrorCode as a named enum with every code', async () => {
     const moduleRef = await Test.createTestingModule({

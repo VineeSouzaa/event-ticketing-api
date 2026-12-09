@@ -20,7 +20,7 @@ export class ReservationsService {
     input: CreateReservationDto,
   ): Promise<ReservationDto> {
     return this.dataSource.transaction('READ COMMITTED', async (manager) => {
-      // lock to avoid race conditions on same user
+      // why: serializes the holds of one user, so the per-event limit cannot be passed by a race.
       await manager.query(
         'SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE',
         [userId],

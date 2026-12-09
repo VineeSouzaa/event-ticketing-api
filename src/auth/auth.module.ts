@@ -13,7 +13,6 @@ import { UsersRepository } from './users.repository';
 @Module({
   imports: [
     TypeOrmModule.forFeature([User]),
-    // Per-IP limit on sign-up / sign-in. See AUTH_THROTTLE_LIMIT in core/config/env.validation.ts.
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => [

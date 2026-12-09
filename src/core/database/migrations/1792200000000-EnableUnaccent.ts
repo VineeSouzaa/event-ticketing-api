@@ -1,6 +1,5 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Lets event search match "frequencia" against "Frequência".
 export class EnableUnaccent1792200000000 implements MigrationInterface {
   name = 'EnableUnaccent1792200000000';
 
