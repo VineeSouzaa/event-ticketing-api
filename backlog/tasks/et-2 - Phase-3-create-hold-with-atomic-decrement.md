@@ -1,11 +1,11 @@
 ---
 id: ET-2
 title: 'Phase 3: create hold with atomic decrement'
-status: In Progress
+status: Done
 assignee:
   - '@vinicius'
 created_date: '2026-11-04T19:27:00Z'
-updated_date: '2026-12-09T00:17:00Z'
+updated_date: '2026-12-09T00:26:00Z'
 labels:
   - phase-3
 dependencies: []
@@ -30,7 +30,7 @@ Core thesis #1: a ticket tier is never oversold, even when many requests hit it 
 - [x] #2 N parallel requests against a tier with M units: exactly M succeed and the tier never goes below zero, against real Postgres
 - [x] #3 Two simultaneous requests from the same user cannot together exceed 6 tickets for one event
 - [x] #4 Reconciliation check: available equals total_quantity minus the quantity of pending and paid reservations after a concurrent run
-- [ ] #5 A minimal write-only k6 script runs and its baseline numbers are recorded, with no thresholds yet
+- [x] #5 A minimal write-only k6 script runs and its baseline numbers are recorded, with no thresholds yet
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -58,4 +58,12 @@ Steps 1 and 3 done (Claude): DATABASE_POOL_MAX (default 10, 1..90) wired via Typ
 Step 2 (createHold): first version by Vinicius, review fixes applied by Claude on request: per-user sum + USER_EVENT_LIMIT_EXCEEDED (replaced a check on tier total), no FOR UPDATE on the tier (plain read for event_id; TICKET_TIER_NOT_FOUND), INSERT before the conditional UPDATE, READ COMMITTED explicit, AppException codes instead of ForbiddenException, expiresAt returned from the computed value, comment at the user lock. User lock is FOR NO KEY UPDATE. Sequential e2e for created/404/409 SOLD_OUT/409 limit: 21/21 e2e pass.
 
 Step 4: test/reservation-concurrency.e2e-spec.ts (started by Vinicius, adjusted by Claude on request): 30 users x 1 vs 10 units -> exactly 10, losers all SOLD_OUT; one user x 20 requests on a 100-unit tier -> exactly 6, losers all USER_EVENT_LIMIT_EXCEEDED; mixed run (15 users, 2 tiers, quantities 1..4) -> available = total - held on every tier, no user over 6. Mutation-checked 3 runs each: dropping the WHERE fails AC2+AC4 tests, dropping the user lock fails AC3+AC4 tests. Lesson: losers must be asserted by error code, or the CHECK (available >= 0) masks a missing WHERE and tier stock masks a missing user lock. Full e2e 24/24.
+
+Step 5: load/k6/holds-write.js (k6 via grafana/k6:1.4.2 Docker image), pnpm seed:load (200 users, 1,000-unit tier, resets each run), AUTH_THROTTLE_LIMIT env var (default 5; raised only for the k6 run, Vinicius chose this over a disable flag). Baseline, 3 stable runs, 50 VUs / 2,000 iterations / pool 10: ~170 holds/s, p95 ~40 ms (201 ~44, 409 ~28), exactly 1,000 created, 0 errors, reconciliation OK after each run. Numbers and caveats (single laptop, no container limits, bottleneck not identified) in learning-path.md Phase 3.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Phase 3 done: POST /reservations creates a pending 10-minute hold that can never oversell a tier or let a user pass 6 tickets per event. One Read Committed transaction: user row lock (FOR NO KEY UPDATE) -> per-event sum -> INSERT -> conditional tier UPDATE last. Decisions and rejected alternatives are in learning-path.md Phase 3. Verified by concurrency e2e tests that assert winners and the error code of every loser, mutation-checked (removing the WHERE or the user lock turns them red), plus a reconciliation check. k6 baseline (3 stable runs): ~170 holds/s, p95 ~40 ms, exactly 1,000 of 1,000 sold, 0 errors. Added DATABASE_POOL_MAX and AUTH_THROTTLE_LIMIT env vars, pnpm seed:load, load/k6/holds-write.js. Follow-ups, already in later phases: duplicate idempotency key returns 500 until Phase 4; late payment must take the same user lock (Phase 5); the throughput bottleneck is not identified yet (Phase 11).
+<!-- SECTION:FINAL_SUMMARY:END -->
