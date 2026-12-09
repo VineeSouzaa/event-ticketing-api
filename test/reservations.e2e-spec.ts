@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -17,6 +18,19 @@ describe('Reservations (e2e)', () => {
     request(origin).post('/reservations').set('Origin', origin);
   const validBody = { ticketTierId: randomUUID(), quantity: 2 };
 
+  const signUp = async () => {
+    const res = await request(origin)
+      .post('/auth/sign-up')
+      .set('Origin', origin)
+      .send({
+        email: `reservations-${randomUUID()}@example.com`,
+        password: 'senha-bem-longa-1',
+        name: 'E2E',
+      })
+      .expect(201);
+    return (res.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+  };
+
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
@@ -29,18 +43,7 @@ describe('Reservations (e2e)', () => {
     origin = (await app.getUrl()).replace('[::1]', '127.0.0.1');
     db = app.get(DataSource);
 
-    const signUp = await request(origin)
-      .post('/auth/sign-up')
-      .set('Origin', origin)
-      .send({
-        email: `reservations-${Date.now()}@example.com`,
-        password: 'senha-bem-longa-1',
-        name: 'E2E',
-      })
-      .expect(201);
-    cookie = (signUp.headers['set-cookie'] as unknown as string[])[0].split(
-      ';',
-    )[0];
+    cookie = await signUp();
   });
 
   afterAll(async () => {
@@ -91,6 +94,16 @@ describe('Reservations (e2e)', () => {
       .set('Idempotency-Key', randomUUID())
       .send({ ...validBody, ticketTierId: 'abc' })
       .expect(400);
+  });
+
+  it('documents 201, 200 and 422 for POST /reservations', () => {
+    const document = SwaggerModule.createDocument(
+      app,
+      new DocumentBuilder().build(),
+    );
+    expect(
+      Object.keys(document.paths['/reservations'].post!.responses),
+    ).toEqual(expect.arrayContaining(['200', '201', '422']));
   });
 
   describe('holds', () => {
@@ -172,6 +185,129 @@ describe('Reservations (e2e)', () => {
       expect(res.body.code).toBe('USER_EVENT_LIMIT_EXCEEDED');
       expect(await availableOf(otherTier.id)).toBe(20);
       await hold(otherTier.id, 2).expect(201);
+    });
+
+    describe('idempotency', () => {
+      const send = (
+        key: string,
+        ticketTierId: string,
+        quantity: number,
+        session = cookie,
+      ) =>
+        post()
+          .set('Cookie', session)
+          .set('Idempotency-Key', key)
+          .send({ ticketTierId, quantity });
+
+      const countOf = async (tierId: string) =>
+        (
+          await db.query<{ count: number }[]>(
+            'SELECT count(*)::int AS count FROM reservations WHERE ticket_tier_id = $1',
+            [tierId],
+          )
+        )[0].count;
+
+      it('answers 200 with the original and does not decrement again', async () => {
+        const { tierId } = await createTier(10);
+        const key = randomUUID();
+
+        const first = await send(key, tierId, 2).expect(201);
+        const replay = await send(key, tierId, 2).expect(200);
+
+        expect(replay.body).toEqual(first.body);
+        expect(await countOf(tierId)).toBe(1);
+        expect(await availableOf(tierId)).toBe(8);
+      });
+
+      it('treats an uppercase tier UUID as the same body', async () => {
+        const { tierId } = await createTier(10);
+        const key = randomUUID();
+
+        const first = await send(key, tierId, 1).expect(201);
+        const replay = await send(key, tierId.toUpperCase(), 1).expect(200);
+
+        expect(replay.body.id).toBe(first.body.id);
+      });
+
+      it('answers 422 for the same key with another quantity or tier', async () => {
+        const { tierId } = await createTier(10);
+        const { tierId: otherTierId } = await createTier(10);
+        const key = randomUUID();
+        await send(key, tierId, 2).expect(201);
+
+        for (const res of [
+          await send(key, tierId, 3).expect(422),
+          await send(key, otherTierId, 2).expect(422),
+        ]) {
+          expect(res.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
+        }
+        expect(await availableOf(tierId)).toBe(8);
+        expect(await availableOf(otherTierId)).toBe(10);
+        expect(await countOf(otherTierId)).toBe(0);
+      });
+
+      it('replays when the tier is sold out', async () => {
+        const { tierId } = await createTier(2);
+        const key = randomUUID();
+        const first = await send(key, tierId, 2).expect(201);
+
+        const replay = await send(key, tierId, 2).expect(200);
+
+        expect(replay.body.id).toBe(first.body.id);
+      });
+
+      it('replays when the user is at the 6-ticket limit', async () => {
+        const { tierId } = await createTier(10);
+        const key = randomUUID();
+        const first = await send(key, tierId, 4).expect(201);
+        await send(randomUUID(), tierId, 2).expect(201);
+
+        const replay = await send(key, tierId, 4).expect(200);
+
+        expect(replay.body.id).toBe(first.body.id);
+      });
+
+      it('replays a reservation that is no longer pending with its current status', async () => {
+        const { tierId } = await createTier(10);
+        const key = randomUUID();
+        const first = await send(key, tierId, 1).expect(201);
+        await db.query(
+          `UPDATE reservations SET status = 'expired' WHERE id = $1`,
+          [first.body.id],
+        );
+
+        const replay = await send(key, tierId, 1).expect(200);
+
+        expect(replay.body).toMatchObject({
+          id: first.body.id,
+          status: 'expired',
+        });
+        expect(await countOf(tierId)).toBe(1);
+      });
+
+      it('keeps the keys of two users independent', async () => {
+        const { tierId } = await createTier(10);
+        const key = randomUUID();
+        const otherCookie = await signUp();
+
+        const mine = await send(key, tierId, 1).expect(201);
+        const theirs = await send(key, tierId, 1, otherCookie).expect(201);
+
+        expect(theirs.body.id).not.toBe(mine.body.id);
+        expect(await availableOf(tierId)).toBe(8);
+      });
+
+      it('does not store a failed attempt under the key', async () => {
+        const { tierId } = await createTier(1);
+        const key = randomUUID();
+        await send(key, tierId, 2).expect(409);
+        await db.query(
+          'UPDATE ticket_tiers SET available = 2, total_quantity = 2 WHERE id = $1',
+          [tierId],
+        );
+
+        await send(key, tierId, 2).expect(201);
+      });
     });
   });
 });

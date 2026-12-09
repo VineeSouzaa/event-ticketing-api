@@ -145,6 +145,25 @@ describe('Reservations under concurrency (e2e)', () => {
     await expectReconciled(tierId);
   });
 
+  it('creates one reservation when the same key is fired concurrently', async () => {
+    const tierId = await createTier(await createEvent(), 100);
+    const [userId] = await createUsers(1);
+    const key = randomUUID();
+
+    const { fulfilled, rejected } = await settle(
+      Array.from({ length: 20 }, () =>
+        service.createHold(userId, key, { ticketTierId: tierId, quantity: 1 }),
+      ),
+    );
+
+    expect(rejected).toEqual([]);
+    const results = fulfilled.map((r) => r.value);
+    expect(results.filter((r) => !r.replayed)).toHaveLength(1);
+    expect(new Set(results.map((r) => r.reservation.id)).size).toBe(1);
+    expect(await availableOf(tierId)).toBe(99);
+    await expectReconciled(tierId);
+  });
+
   it('keeps the counter reconciled after a mixed concurrent run (AC #4)', async () => {
     const eventId = await createEvent();
     const tierIds = [

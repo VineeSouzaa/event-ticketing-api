@@ -1,4 +1,11 @@
-import { Body, Controller, Headers, HttpCode, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpStatus,
+  Post,
+  Res,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
@@ -6,9 +13,12 @@ import {
   ApiCreatedResponse,
   ApiHeader,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiTags,
+  ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { CurrentUser } from '@nestjs/authentication';
+import type { Response } from 'express';
 
 import { User } from '../core/entities/user.entity';
 import { AppException } from '../core/errors/app-exception';
@@ -25,14 +35,22 @@ export class ReservationsController {
   constructor(private readonly reservationsService: ReservationsService) {}
 
   @Post()
-  @HttpCode(201)
   @ApiHeader({
     name: 'Idempotency-Key',
     required: true,
     description:
-      'Client-generated key (a UUID is recommended), unique per user. Retrying with the same key must not create a second hold.',
+      'Client-generated key (a UUID is recommended), unique per user, one per purchase attempt. Retrying with the same key and body returns the original reservation without creating a second hold; a new attempt needs a new key.',
   })
-  @ApiCreatedResponse({ type: ReservationDto })
+  @ApiCreatedResponse({ type: ReservationDto, description: 'Hold created' })
+  @ApiOkResponse({
+    type: ReservationDto,
+    description:
+      'Replay: the original reservation with its current status, which may no longer be pending. Check `status`.',
+  })
+  @ApiUnprocessableEntityResponse({
+    type: ErrorResponseDto,
+    description: 'IDEMPOTENCY_KEY_REUSED',
+  })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     description: 'VALIDATION_FAILED or IDEMPOTENCY_KEY_REQUIRED',
@@ -45,10 +63,11 @@ export class ReservationsController {
     type: ErrorResponseDto,
     description: 'SOLD_OUT or USER_EVENT_LIMIT_EXCEEDED',
   })
-  create(
+  async create(
     @CurrentUser() user: User,
     @Headers('idempotency-key') idempotencyKey: string | undefined,
     @Body() body: CreateReservationDto,
+    @Res({ passthrough: true }) res: Response,
   ): Promise<ReservationDto> {
     const key = idempotencyKey?.trim();
     if (!key) {
@@ -59,6 +78,12 @@ export class ReservationsController {
         message: `Idempotency-Key must be at most ${IDEMPOTENCY_KEY_MAX_LENGTH} characters.`,
       });
     }
-    return this.reservationsService.createHold(user.id, key, body);
+    const { reservation, replayed } = await this.reservationsService.createHold(
+      user.id,
+      key,
+      body,
+    );
+    res.status(replayed ? HttpStatus.OK : HttpStatus.CREATED);
+    return reservation;
   }
 }

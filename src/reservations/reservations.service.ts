@@ -10,6 +10,20 @@ export const MAX_TICKETS_PER_USER_PER_EVENT = 6;
 
 export const HOLD_TTL_MS = 10 * 60 * 1000;
 
+const toDto = (reservation: ReservationDto): ReservationDto => ({
+  id: reservation.id,
+  ticketTierId: reservation.ticketTierId,
+  quantity: reservation.quantity,
+  status: reservation.status,
+  expiresAt: reservation.expiresAt,
+  createdAt: reservation.createdAt,
+});
+
+export type CreateHoldResult = {
+  reservation: ReservationDto;
+  replayed: boolean;
+};
+
 @Injectable()
 export class ReservationsService {
   constructor(private readonly dataSource: DataSource) {}
@@ -18,13 +32,28 @@ export class ReservationsService {
     userId: string,
     idempotencyKey: string,
     input: CreateReservationDto,
-  ): Promise<ReservationDto> {
+  ): Promise<CreateHoldResult> {
     return this.dataSource.transaction('READ COMMITTED', async (manager) => {
-      // why: serializes the holds of one user, so the per-event limit cannot be passed by a race.
+      // why: serializes the holds of one user. It protects two rules: the per-event limit, and the
+      // idempotency lookup below (an in-flight duplicate waits here, then finds the original).
+      // Every path that creates a reservation must take it first.
       await manager.query(
         'SELECT 1 FROM users WHERE id = $1 FOR NO KEY UPDATE',
         [userId],
       );
+
+      const original = await manager.findOne(Reservation, {
+        where: { userId, idempotencyKey },
+      });
+      if (original) {
+        if (
+          original.ticketTierId !== input.ticketTierId.toLowerCase() ||
+          original.quantity !== input.quantity
+        ) {
+          throw new AppException('IDEMPOTENCY_KEY_REUSED');
+        }
+        return { reservation: toDto(original), replayed: true };
+      }
 
       const tier = await manager.findOne(TicketTier, {
         select: { id: true, eventId: true },
@@ -83,12 +112,15 @@ export class ReservationsService {
       }
 
       return {
-        id: generated.id,
-        ticketTierId: tier.id,
-        quantity: input.quantity,
-        status: ReservationStatus.PENDING,
-        expiresAt,
-        createdAt: generated.createdAt,
+        reservation: toDto({
+          id: generated.id,
+          ticketTierId: tier.id,
+          quantity: input.quantity,
+          status: ReservationStatus.PENDING,
+          expiresAt,
+          createdAt: generated.createdAt,
+        }),
+        replayed: false,
       };
     });
   }
