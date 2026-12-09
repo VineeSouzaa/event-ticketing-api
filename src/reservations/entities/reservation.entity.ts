@@ -9,8 +9,8 @@ import {
   PrimaryGeneratedColumn,
   Unique,
 } from 'typeorm';
-import { TicketTier } from '../core/entities/ticket-tier.entity';
-import { User } from '../core/entities/user.entity';
+import { TicketTier } from '../../core/entities/ticket-tier.entity';
+import { User } from '../../core/entities/user.entity';
 
 // Belongs to this slice only — nothing outside `reservations/` references Reservation directly
 // (see src/reservations/README.md and the one-directional dependency rule in CLAUDE.md).
