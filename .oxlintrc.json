@@ -6,5 +6,100 @@
   },
   "env": {
     "node": true
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/core/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/auth/**",
+                  "**/availability/**",
+                  "**/events/**",
+                  "**/reservations/**"
+                ],
+                "message": "core must not import a feature slice. The dependency goes slice -> core only."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/auth/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/availability/**",
+                  "**/events/**",
+                  "**/reservations/**"
+                ],
+                "message": "Slices never import each other. Move the shared piece to core/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/availability/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/auth/**", "**/events/**", "**/reservations/**"],
+                "message": "Slices never import each other. Move the shared piece to core/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/events/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/auth/**",
+                  "**/availability/**",
+                  "**/reservations/**"
+                ],
+                "message": "Slices never import each other. Move the shared piece to core/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/reservations/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/auth/**", "**/availability/**", "**/events/**"],
+                "message": "Slices never import each other. Move the shared piece to core/."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

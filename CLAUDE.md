@@ -32,6 +32,10 @@ Hexagonal/Clean Architecture ceremony.**
   see the solution doc's "Alternatives considered" / decision rationale. This isn't the place to
   re-prove Clean Architecture; Vinicius already has that from real professional work (RUK). This
   project's job is to prove the things listed in the "What this project is" section above.
+- **Raw SQL and query helpers live in `<slice>.queries.ts`**, one file per slice, so "does this query
+  already exist?" has a single place to look. When a second slice needs one, it moves to `core/`.
+- The slice boundary is enforced by `no-restricted-imports` overrides in `.oxlintrc.json` (slice →
+  slice and core → slice fail `pnpm lint`). A new slice must be added to those overrides.
 - If a genuine circular-dependency risk appears between two slices, the fix is: extract the shared
   piece into `core/`, not `forwardRef()`. Only use `forwardRef()` as a last resort, and comment
   *why* inline if it's ever used.
