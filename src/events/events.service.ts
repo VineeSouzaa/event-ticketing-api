@@ -13,10 +13,9 @@ import {
   EventSummaryDto,
   ListEventsQueryDto,
 } from './dto/events.dto';
+import { Cursor, findPublishedEvents } from './events.queries';
 
 type Plain<T> = { [K in keyof T]: T[K] };
-
-type Cursor = { startsAt: string; id: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,10 +39,6 @@ export function decodeCursor(raw: string): Cursor {
   throw new BadRequestException('Invalid cursor');
 }
 
-const escapeLike = (value: string) => value.replace(/[\\%_]/g, '\\$&');
-
-const MIN_PRICE = `(SELECT MIN(t.price) FROM ticket_tiers t WHERE t.event_id = event.id)`;
-
 @Injectable()
 export class EventsService {
   constructor(
@@ -51,39 +46,12 @@ export class EventsService {
   ) {}
 
   async list(query: ListEventsQueryDto): Promise<EventPageDto> {
-    const qb = this.events
-      .createQueryBuilder('event')
-      .addSelect(MIN_PRICE, 'min_price')
-      .where('event.status = :status', { status: EventStatus.PUBLISHED })
-      .andWhere('event.startsAt >= now()')
-      .orderBy('event.startsAt', 'ASC')
-      .addOrderBy('event.id', 'ASC')
-      .limit(query.limit + 1);
-
-    if (query.cursor) {
-      const { startsAt, id } = decodeCursor(query.cursor);
-      qb.andWhere('(event.startsAt, event.id) > (:startsAt, :id)', {
-        startsAt,
-        id,
-      });
-    }
-    if (query.category) {
-      qb.andWhere('event.category = :category', { category: query.category });
-    }
-    const search = query.q?.trim();
-    if (search) {
-      qb.andWhere(
-        `(unaccent(event.name) ILIKE unaccent(:q)
-          OR unaccent(event.category) ILIKE unaccent(:q)
-          OR unaccent(event.venue) ILIKE unaccent(:q)
-          OR unaccent(event.city) ILIKE unaccent(:q))`,
-        { q: `%${escapeLike(search)}%` },
-      );
-    }
-
-    const { entities, raw } = await qb.getRawAndEntities<{
-      min_price: string | null;
-    }>();
+    const { entities, raw } = await findPublishedEvents(this.events, {
+      limit: query.limit + 1,
+      cursor: query.cursor ? decodeCursor(query.cursor) : undefined,
+      category: query.category,
+      search: query.q?.trim(),
+    });
     const rows = entities.map((event, i) => ({
       event,
       minPrice: raw[i].min_price,

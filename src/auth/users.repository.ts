@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { User } from '../core/entities/user.entity';
+import { findUserWithPasswordHash } from './users.queries';
 
 const normalize = (email: string) =>
   email.trim().normalize('NFC').toLowerCase();
@@ -40,11 +41,7 @@ export class UsersRepository {
   async findCredentials(
     email: string,
   ): Promise<{ user: User; passwordHash: string | null } | null> {
-    const row = await this.users
-      .createQueryBuilder('user')
-      .addSelect('user.passwordHash')
-      .where('user.email = :email', { email: normalize(email) })
-      .getOne();
+    const row = await findUserWithPasswordHash(this.users, normalize(email));
     if (!row) {
       return null;
     }
