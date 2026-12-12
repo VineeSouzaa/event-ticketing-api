@@ -6,9 +6,10 @@ import { PaymentWebhookController } from './payment-webhook.controller';
 import { ReservationsController } from './reservations.controller';
 import { ReservationsScheduler } from './reservations.scheduler';
 import { ReservationsService } from './reservations.service';
+import { LoggingModule } from '../core/logging/logging.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Reservation])],
+  imports: [TypeOrmModule.forFeature([Reservation]), LoggingModule],
   controllers: [ReservationsController, PaymentWebhookController],
   providers: [ReservationsService, ReservationsScheduler],
 })

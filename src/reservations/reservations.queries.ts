@@ -40,7 +40,7 @@ export const takeStock = async (
   return result.affected === 1;
 };
 
-export const returnStock = (
+export const returnToStock = (
   manager: EntityManager,
   tierId: string,
   quantity: number,
