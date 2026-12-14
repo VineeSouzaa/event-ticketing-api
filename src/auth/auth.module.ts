@@ -17,7 +17,7 @@ import { UsersRepository } from './users.repository';
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => [
         {
-          ttl: 60_000,
+          ttl: 600_000,
           limit: config.get('AUTH_THROTTLE_LIMIT', { infer: true }),
         },
       ],

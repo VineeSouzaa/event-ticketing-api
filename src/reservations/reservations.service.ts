@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 
 import { TicketTier } from '../core/entities/ticket-tier.entity';
@@ -11,6 +11,7 @@ import {
   returnToStock,
   takeStock,
 } from './reservations.queries';
+import { LogEntry } from '../core/logging/log-entry.schema';
 import { LogWriterService } from '../core/logging/log-writer.service';
 
 export const MAX_TICKETS_PER_USER_PER_EVENT = 6;
@@ -31,6 +32,8 @@ export type CreateHoldResult = {
   replayed: boolean;
 };
 
+type LogInput = Omit<LogEntry, 'correlationId'>;
+
 export type SettlementResult = {
   reservationId: string;
   status: ReservationStatus;
@@ -38,19 +41,37 @@ export type SettlementResult = {
 
 @Injectable()
 export class ReservationsService {
-  private readonly logger = new Logger(ReservationsService.name);
-
   constructor(
     private readonly dataSource: DataSource,
     private readonly logWriterService: LogWriterService,
   ) {}
+
+  // why: log entries describing a state change are written only after the commit, so the log never
+  // claims something Postgres rolled back. Rejections are not logged here: they are AppExceptions,
+  // logged once by AllExceptionsFilter.
+  private async loggedTransaction<T>(
+    work: (
+      manager: EntityManager,
+      log: (entry: LogInput) => void,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const entries: LogInput[] = [];
+    const result = await this.dataSource.transaction(
+      'READ COMMITTED',
+      (manager) => work(manager, (entry) => entries.push(entry)),
+    );
+    for (const entry of entries) {
+      this.logWriterService.writeLog(entry);
+    }
+    return result;
+  }
 
   createHold(
     userId: string,
     idempotencyKey: string,
     input: CreateReservationDto,
   ): Promise<CreateHoldResult> {
-    return this.dataSource.transaction('READ COMMITTED', async (manager) => {
+    return this.loggedTransaction(async (manager, log) => {
       // why: serializes the holds of one user. It protects two rules: the per-event limit, and the
       // idempotency lookup below (an in-flight duplicate waits here, then finds the original).
       // Every path that creates a reservation must take it first.
@@ -64,20 +85,15 @@ export class ReservationsService {
           original.ticketTierId !== input.ticketTierId.toLowerCase() ||
           original.quantity !== input.quantity
         ) {
-          this.logWriterService.writeLog({
-            event: 'IDEMPOTENCY_KEY_REUSED',
-            level: 'warn',
-            data: {
-              user: userId,
-              idempotencyKey,
-              ticketTier: {
-                ticketTierId: original.ticketTierId,
-                quantity: original.quantity,
-              },
-            },
-          });
           throw new AppException('IDEMPOTENCY_KEY_REUSED');
         }
+        log({
+          event: 'RESERVATION_REPLAYED',
+          level: 'info',
+          userId,
+          reservationId: original.id,
+          data: { idempotencyKey, status: original.status },
+        });
         return { reservation: toDto(original), replayed: true };
       }
 
@@ -117,12 +133,25 @@ export class ReservationsService {
         throw new AppException('SOLD_OUT');
       }
 
+      log({
+        event: 'PENDING_RESERVATION_CREATED',
+        level: 'info',
+        userId,
+        reservationId: reservation.id,
+        data: {
+          idempotencyKey,
+          ticketTierId: tier.id,
+          quantity: input.quantity,
+          expiresAt,
+        },
+      });
+
       return { reservation: toDto(reservation), replayed: false };
     });
   }
 
   cancel(userId: string, reservationId: string): Promise<ReservationDto> {
-    return this.dataSource.transaction('READ COMMITTED', async (manager) => {
+    return this.loggedTransaction(async (manager, log) => {
       const cancelled = await manager.update(
         Reservation,
         { id: reservationId, userId, status: ReservationStatus.PENDING },
@@ -140,7 +169,24 @@ export class ReservationsService {
           reservation.ticketTierId,
           reservation.quantity,
         );
-      } else if (reservation.status !== ReservationStatus.CANCELLED) {
+        log({
+          event: 'RESERVATION_CANCELLED',
+          level: 'info',
+          userId,
+          reservationId,
+          data: {
+            ticketTierId: reservation.ticketTierId,
+            quantity: reservation.quantity,
+          },
+        });
+      } else if (reservation.status === ReservationStatus.CANCELLED) {
+        log({
+          event: 'RESERVATION_ALREADY_CANCELLED',
+          level: 'info',
+          userId,
+          reservationId,
+        });
+      } else {
         throw new AppException('INVALID_RESERVATION_STATE');
       }
       return toDto(reservation);
@@ -151,7 +197,7 @@ export class ReservationsService {
     reservationId: string,
     paymentId: string,
   ): Promise<SettlementResult> {
-    return this.dataSource.transaction('READ COMMITTED', async (manager) => {
+    return this.loggedTransaction(async (manager, log) => {
       const owner = await manager.findOne(Reservation, {
         select: { id: true, userId: true },
         where: { id: reservationId },
@@ -174,6 +220,13 @@ export class ReservationsService {
         },
       );
       if (paid.affected === 1) {
+        log({
+          event: 'RESERVATION_PAID',
+          level: 'info',
+          userId: owner.userId,
+          reservationId,
+          data: { paymentId },
+        });
         return { reservationId, status: ReservationStatus.PAID };
       }
 
@@ -186,14 +239,21 @@ export class ReservationsService {
         reservation.status === ReservationStatus.REFUND_REQUIRED
       ) {
         if (reservation.paymentId !== paymentId) {
-          this.logger.warn(
-            `Second charge to refund: reservation ${reservationId}, payment ${paymentId}`,
-          );
+          log({
+            event: 'SECOND_CHARGE_TO_REFUND',
+            level: 'warn',
+            userId: owner.userId,
+            reservationId,
+            data: { paymentId, firstPaymentId: reservation.paymentId },
+          });
         }
         return { reservationId, status: reservation.status };
       }
 
-      const status = await this.settleReleased(manager, reservation);
+      const { status, refundReason } = await this.settleReleased(
+        manager,
+        reservation,
+      );
       await manager.update(
         Reservation,
         { id: reservationId },
@@ -204,16 +264,33 @@ export class ReservationsService {
           expiresAt: null,
         },
       );
+      log(
+        refundReason
+          ? {
+              event: 'REFUND_REQUIRED',
+              level: 'warn',
+              userId: owner.userId,
+              reservationId,
+              data: { paymentId, reason: refundReason },
+            }
+          : {
+              event: 'RESERVATION_PAID',
+              level: 'info',
+              userId: owner.userId,
+              reservationId,
+              data: { paymentId, afterRelease: true },
+            },
+      );
       return { reservationId, status };
     });
   }
 
-  expireDue(limit = 100): Promise<number> {
-    return this.dataSource.transaction('READ COMMITTED', async (manager) => {
+  expireDue(limit = 100): Promise<string[]> {
+    return this.loggedTransaction(async (manager, log) => {
       const due = await manager.query<
-        { id: string; tierId: string; quantity: number }[]
+        { id: string; userId: string; tierId: string; quantity: number }[]
       >(
-        `SELECT id, ticket_tier_id AS "tierId", quantity
+        `SELECT id, user_id AS "userId", ticket_tier_id AS "tierId", quantity
            FROM reservations
           WHERE status = $1 AND expires_at <= now()
           ORDER BY expires_at
@@ -222,7 +299,7 @@ export class ReservationsService {
         [ReservationStatus.PENDING, limit],
       );
       if (due.length === 0) {
-        return 0;
+        return [];
       }
       await manager.update(
         Reservation,
@@ -243,20 +320,27 @@ export class ReservationsService {
       )) {
         await returnToStock(manager, tierId, quantity);
       }
-      return due.length;
+      for (const { id, userId, tierId, quantity } of due) {
+        log({
+          event: 'RESERVATION_EXPIRED',
+          level: 'info',
+          userId,
+          reservationId: id,
+          data: { ticketTierId: tierId, quantity },
+        });
+      }
+      return due.map((row) => row.id);
     });
   }
 
   private async settleReleased(
     manager: EntityManager,
     reservation: Reservation,
-  ): Promise<ReservationStatus> {
-    const refund = (reason: string) => {
-      this.logger.warn(
-        `Refund required for reservation ${reservation.id}: ${reason}`,
-      );
-      return ReservationStatus.REFUND_REQUIRED;
-    };
+  ): Promise<{ status: ReservationStatus; refundReason?: string }> {
+    const refund = (refundReason: string) => ({
+      status: ReservationStatus.REFUND_REQUIRED,
+      refundReason,
+    });
     if (reservation.status === ReservationStatus.CANCELLED) {
       return refund('paid after cancel');
     }
@@ -270,6 +354,6 @@ export class ReservationsService {
     if (!(await takeStock(manager, tier.id, reservation.quantity))) {
       return refund('sold out');
     }
-    return ReservationStatus.PAID;
+    return { status: ReservationStatus.PAID };
   }
 }

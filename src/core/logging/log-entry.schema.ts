@@ -22,7 +22,7 @@ export class LogEntry {
   @Prop({ index: true })
   reservationId?: string;
 
-  @Prop()
+  @Prop({ type: Object })
   data?: Record<string, unknown>;
 }
 

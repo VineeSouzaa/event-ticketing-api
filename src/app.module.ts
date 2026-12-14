@@ -9,6 +9,7 @@ import { DatabaseModule } from './core/database/database.module';
 import { LoggingModule } from './core/logging/logging.module';
 import { EventsModule } from './events/events.module';
 import { ReservationsModule } from './reservations/reservations.module';
+import { TicketTierModule } from './ticket-tiers/ticket-tier.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { ReservationsModule } from './reservations/reservations.module';
     AuthModule,
     EventsModule,
     ReservationsModule,
+    TicketTierModule,
   ],
   controllers: [AppController],
   providers: [AppService],

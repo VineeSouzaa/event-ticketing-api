@@ -14,7 +14,7 @@ export class PaymentWebhookDto {
   @Length(1, 128)
   paymentId: string;
 
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({ format: 'uuid', required: true })
   @IsUUID()
   reservationId: string;
 
