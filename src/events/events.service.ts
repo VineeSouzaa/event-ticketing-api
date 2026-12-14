@@ -27,6 +27,7 @@ export function decodeCursor(raw: string): Cursor {
     const parsed = JSON.parse(
       Buffer.from(raw, 'base64url').toString(),
     ) as Cursor;
+
     if (
       typeof parsed.startsAt === 'string' &&
       !Number.isNaN(Date.parse(parsed.startsAt)) &&
@@ -36,6 +37,7 @@ export function decodeCursor(raw: string): Cursor {
       return parsed;
     }
   } catch {}
+
   throw new BadRequestException('Invalid cursor');
 }
 
@@ -52,10 +54,12 @@ export class EventsService {
       category: query.category,
       search: query.q?.trim(),
     });
+
     const rows = entities.map((event, i) => ({
       event,
       minPrice: raw[i].min_price,
     }));
+
     const hasMore = rows.length > query.limit;
     const page = hasMore ? rows.slice(0, query.limit) : rows;
     const last = page.at(-1);
@@ -78,9 +82,11 @@ export class EventsService {
       relations: { ticketTiers: true },
       order: { ticketTiers: { price: 'ASC' } },
     });
+
     if (!event) {
       throw new NotFoundException('Event not found');
     }
+
     const tiers = event.ticketTiers.map(
       ({ id, name, price, totalQuantity, available }) => ({
         id,
@@ -90,6 +96,7 @@ export class EventsService {
         available,
       }),
     );
+
     return {
       ...this.toSummary(event, tiers[0]?.price ?? null),
       description: event.description,

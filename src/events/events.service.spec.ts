@@ -7,6 +7,7 @@ import { decodeCursor, encodeCursor, EventsService } from './events.service';
 
 const id = (n: number) =>
   `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
 const event = (n: number) =>
   ({
     id: id(n),
@@ -24,6 +25,7 @@ const query = (overrides: Partial<ListEventsQueryDto> = {}) =>
 describe('cursor', () => {
   it('round-trips', () => {
     const cursor = { startsAt: '2027-01-01T00:00:00.000Z', id: id(1) };
+
     expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
   });
 
@@ -46,10 +48,12 @@ describe('EventsService', () => {
     limit: jest.fn().mockReturnThis(),
     getRawAndEntities: jest.fn(),
   };
+
   const repo = {
     createQueryBuilder: jest.fn(() => qb),
     findOne: jest.fn(),
   };
+
   let service: EventsService;
 
   beforeEach(() => {
@@ -87,6 +91,7 @@ describe('EventsService', () => {
 
   it('applies the keyset cursor and escapes LIKE wildcards in the search', async () => {
     qb.getRawAndEntities.mockResolvedValue(rows());
+
     const cursor = encodeCursor({
       startsAt: '2027-01-02T00:00:00.000Z',
       id: id(2),

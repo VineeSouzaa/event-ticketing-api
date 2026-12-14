@@ -7,6 +7,7 @@ import { Env } from './core/config/env.validation';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { rawBody: true });
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -17,6 +18,7 @@ async function bootstrap() {
 
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   const webOrigin = config.get('WEB_ORIGIN', { infer: true });
+
   if (webOrigin) {
     app.enableCors({ origin: webOrigin, credentials: true });
   }
@@ -28,6 +30,7 @@ async function bootstrap() {
       .addCookieAuth()
       .build(),
   );
+
   SwaggerModule.setup('docs', app, document);
 
   await app.listen(config.get('PORT', { infer: true }));

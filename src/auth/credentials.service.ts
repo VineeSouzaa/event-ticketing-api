@@ -18,6 +18,7 @@ export class CredentialsService {
     if (await this.usersRepository.findByEmail(email)) {
       throw new ConflictException('Email already registered');
     }
+
     try {
       return await this.usersRepository.create(
         email,
@@ -31,25 +32,30 @@ export class CredentialsService {
       ) {
         throw new ConflictException('Email already registered');
       }
+
       throw error;
     }
   }
 
   async verify(email: string, password: string): Promise<User | null> {
     const found = await this.usersRepository.findCredentials(email);
+
     const valid = await this.passwordHasher.verify(
       password,
       found?.passwordHash,
     );
+
     if (!valid || !found?.passwordHash) {
       return null;
     }
+
     if (this.passwordHasher.needsRehash(found.passwordHash)) {
       await this.usersRepository.updatePasswordHash(
         found.user.id,
         await this.passwordHasher.hash(password),
       );
     }
+
     return found.user;
   }
 }

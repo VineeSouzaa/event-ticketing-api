@@ -18,6 +18,7 @@ function track(container: StartedTestContainer) {
 
 export async function startPostgres(): Promise<string> {
   const container = await new PostgreSqlContainer(POSTGRES_IMAGE).start();
+
   track(container);
   const url = container.getConnectionUri();
 
@@ -38,16 +39,20 @@ export async function startPostgres(): Promise<string> {
     );
   } catch (error) {
     const { stdout, stderr } = error as { stdout?: Buffer; stderr?: Buffer };
+
     throw new Error(
       `Migrations failed on the test database:\n${stdout?.toString()}\n${stderr?.toString()}`,
     );
   }
+
   return url;
 }
 
 export async function startMongo(): Promise<string> {
   const container = await new MongoDBContainer(MONGO_IMAGE).start();
+
   track(container);
+
   // why: the replica set advertises the container hostname, which the host cannot resolve
   // (EAI_AGAIN) without directConnection.
   return `${container.getConnectionString()}/?directConnection=true`;

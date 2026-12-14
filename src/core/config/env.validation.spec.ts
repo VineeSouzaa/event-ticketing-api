@@ -11,6 +11,7 @@ const valid = {
 describe('validateEnv', () => {
   it('accepts a complete environment and applies defaults', () => {
     const env = validateEnv(valid);
+
     expect(env.PORT).toBe(3000);
     expect(env.WEB_ORIGIN).toBeUndefined();
     expect(env.DATABASE_POOL_MAX).toBe(10);
@@ -48,6 +49,7 @@ describe('validateEnv', () => {
 
   it('accepts WEB_ORIGIN when it is a URL', () => {
     const env = validateEnv({ ...valid, WEB_ORIGIN: 'http://localhost:3001' });
+
     expect(env.WEB_ORIGIN).toBe('http://localhost:3001');
   });
 

@@ -13,7 +13,9 @@ const TEST_USER = {
 
 const daysFromNow = (days: number, hourLocal = 21) => {
   const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+
   date.setUTCHours(hourLocal + 3, 0, 0, 0);
+
   return date;
 };
 
@@ -75,10 +77,13 @@ const EVENTS = [
 
 async function seedUser() {
   const users = dataSource.getRepository(User);
+
   if (await users.existsBy({ email: TEST_USER.email })) {
     console.log(`user ${TEST_USER.email}: already exists, skipped`);
+
     return;
   }
+
   await users.save(
     users.create({
       email: TEST_USER.email,
@@ -94,12 +99,15 @@ async function seedUser() {
 async function seedEvents() {
   const events = dataSource.getRepository(Event);
   const tiers = dataSource.getRepository(TicketTier);
+
   for (const { tiers: tierSeeds, ...eventSeed } of EVENTS) {
     if (await events.existsBy({ name: eventSeed.name })) {
       console.log(`event "${eventSeed.name}": already exists, skipped`);
       continue;
     }
+
     const event = await events.save(events.create(eventSeed));
+
     await tiers.save(
       tierSeeds.map((tier) =>
         tiers.create({
@@ -117,6 +125,7 @@ async function seedEvents() {
 
 async function main() {
   await dataSource.initialize();
+
   try {
     await seedUser();
     await seedEvents();

@@ -42,10 +42,13 @@ export class UsersRepository {
     email: string,
   ): Promise<{ user: User; passwordHash: string | null } | null> {
     const row = await findUserWithPasswordHash(this.users, normalize(email));
+
     if (!row) {
       return null;
     }
+
     const { passwordHash, ...user } = row;
+
     return { user: user as User, passwordHash };
   }
 

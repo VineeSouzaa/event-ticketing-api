@@ -16,12 +16,14 @@ export class LogWriterService {
 
   writeLog(logEntry: Omit<LogEntry, 'correlationId'>): void {
     let correlationId = correlationContext.getStore()?.correlationId;
+
     if (!correlationId) {
       this.logger.warn(
         `Log "${logEntry.event}" written outside a correlation context`,
       );
       correlationId = NO_CONTEXT_ID;
     }
+
     this.logEntryModel
       .create({ ...logEntry, correlationId })
       .catch((error: unknown) => {

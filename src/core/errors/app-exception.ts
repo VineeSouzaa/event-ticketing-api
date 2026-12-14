@@ -7,6 +7,7 @@ export class AppException extends HttpException {
     options: { message?: string; details?: Record<string, unknown> } = {},
   ) {
     const { status, message } = ERRORS[code];
+
     super(
       {
         statusCode: status,

@@ -18,6 +18,7 @@ import { TicketTierModule } from './ticket-tiers/ticket-tier.module';
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => {
         const webOrigin = config.get('WEB_ORIGIN', { infer: true });
+
         return {
           allowInMemoryStorage: true,
           // why: without this the auth package refuses state-changing requests from the frontend as cross-site.

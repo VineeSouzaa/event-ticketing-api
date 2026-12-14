@@ -15,9 +15,11 @@ describe('CredentialsService', () => {
       'findByEmail' | 'create' | 'findCredentials' | 'updatePasswordHash'
     >
   >;
+
   let passwordHasher: jest.Mocked<
     Pick<PasswordHasher, 'hash' | 'verify' | 'needsRehash'>
   >;
+
   let service: CredentialsService;
 
   beforeEach(() => {
@@ -80,6 +82,7 @@ describe('CredentialsService', () => {
     it('does not swallow other database errors', async () => {
       usersRepository.findByEmail.mockResolvedValue(null);
       const failure = new Error('connection lost');
+
       usersRepository.create.mockRejectedValue(failure);
 
       await expect(

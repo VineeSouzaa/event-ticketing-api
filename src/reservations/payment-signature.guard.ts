@@ -31,9 +31,11 @@ export class PaymentSignatureGuard implements CanActivate {
     const request = context
       .switchToHttp()
       .getRequest<RawBodyRequest<Request>>();
+
     const timestamp = request.header('x-payment-timestamp') ?? '';
     const received = Buffer.from(request.header('x-payment-signature') ?? '');
     const age = Math.abs(Date.now() / 1000 - Number(timestamp));
+
     const expected = Buffer.from(
       signPayment(
         this.config.get('PAYMENT_WEBHOOK_SECRET', { infer: true }),
@@ -41,6 +43,7 @@ export class PaymentSignatureGuard implements CanActivate {
         request.rawBody ?? '',
       ),
     );
+
     if (
       !timestamp ||
       !(age <= TOLERANCE_SECONDS) ||
@@ -49,6 +52,7 @@ export class PaymentSignatureGuard implements CanActivate {
     ) {
       throw new AppException('WEBHOOK_SIGNATURE_INVALID');
     }
+
     return true;
   }
 }

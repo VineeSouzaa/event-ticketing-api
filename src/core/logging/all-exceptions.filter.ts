@@ -68,9 +68,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
         event: exception.code,
       };
     }
+
     if (exception instanceof HttpException) {
       const payload = exception.getResponse();
       const status = exception.getStatus();
+
       return {
         status,
         body:
@@ -80,7 +82,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
         event: `HTTP_${status}`,
       };
     }
+
     const { status, message } = ERRORS.INTERNAL_ERROR;
+
     return {
       status,
       body: { statusCode: status, code: 'INTERNAL_ERROR', message },

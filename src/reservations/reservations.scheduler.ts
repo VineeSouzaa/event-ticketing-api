@@ -52,6 +52,7 @@ export class ReservationsScheduler
   private async sweep() {
     try {
       let released: string[];
+
       do {
         released = await this.reservationsService.expireDue();
       } while (released.length > 0);

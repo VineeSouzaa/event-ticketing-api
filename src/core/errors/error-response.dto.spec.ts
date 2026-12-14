@@ -17,19 +17,23 @@ describe('ErrorResponseDto in the OpenAPI spec', () => {
     const moduleRef = await Test.createTestingModule({
       controllers: [ProbeController],
     }).compile();
+
     const app = moduleRef.createNestApplication();
+
     await app.init();
 
     const document = SwaggerModule.createDocument(
       app,
       new DocumentBuilder().build(),
     );
+
     await app.close();
 
     const schemas = document.components?.schemas as Record<
       string,
       { enum?: string[] }
     >;
+
     expect(schemas.ErrorCode.enum).toEqual(ERROR_CODES);
   });
 });

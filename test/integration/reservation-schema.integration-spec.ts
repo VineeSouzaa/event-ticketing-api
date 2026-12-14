@@ -104,6 +104,7 @@ describe('Reservation schema', () => {
         WHERE pg_type.typname = 'reservations_status_enum'
         ORDER BY enumsortorder`,
     );
+
     expect(res.rows.map((r) => r.label)).toEqual([
       'pending',
       'paid',
@@ -118,6 +119,7 @@ describe('Reservation schema', () => {
       `SELECT column_name FROM information_schema.columns
         WHERE table_name = 'reservations' AND column_name IN ('paid_at', 'confirmed_at')`,
     );
+
     expect(res.rows.map((r) => r.column_name)).toEqual(['paid_at']);
   });
 
@@ -189,6 +191,7 @@ describe('Reservation schema', () => {
       RETURNING id`,
       [defaultUser.rows[0].id, randomUUID(), 1, defaultTicketTier.rows[0].id],
     );
+
     const setQuantity = (quantity: number) =>
       client.query('UPDATE reservations SET quantity = $1 WHERE id = $2', [
         quantity,

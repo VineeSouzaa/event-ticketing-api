@@ -22,6 +22,7 @@ export const heldByUser = async (
         AND r.status IN ($3, $4)`,
     [userId, eventId, ReservationStatus.PENDING, ReservationStatus.PAID],
   );
+
   return total;
 };
 
@@ -37,6 +38,7 @@ export const takeStock = async (
     .where('id = :id', { id: tierId })
     .andWhere('available >= :quantity', { quantity })
     .execute();
+
   return result.affected === 1;
 };
 

@@ -59,12 +59,15 @@ export class Env {
 export function validateEnv(raw: Record<string, unknown>): Env {
   const env = plainToInstance(Env, raw, { exposeDefaultValues: true });
   const errors = validateSync(env);
+
   if (errors.length > 0) {
     const lines = errors.map(
       (error) =>
         `  - ${error.property}: ${Object.values(error.constraints ?? {}).join('; ')}`,
     );
+
     throw new Error(`Invalid environment configuration:\n${lines.join('\n')}`);
   }
+
   return env;
 }

@@ -19,6 +19,7 @@ describe('Auth (e2e)', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
+
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),
@@ -65,6 +66,7 @@ describe('Auth (e2e)', () => {
     const wrong = await post('/auth/sign-in')
       .send({ email, password: 'errada-errada-1' })
       .expect(401);
+
     const unknown = await post('/auth/sign-in')
       .send({ email: 'nobody@example.com', password })
       .expect(401);
@@ -76,11 +78,13 @@ describe('Auth (e2e)', () => {
     const signIn = await post('/auth/sign-in')
       .send({ email, password })
       .expect(200);
+
     const cookie = (
       signIn.headers['set-cookie'] as unknown as string[]
     )[0].split(';')[0];
 
     const me = await http().get('/auth/me').set('Cookie', cookie).expect(200);
+
     expect(me.body).toMatchObject({ email });
     expect(me.body).not.toHaveProperty('passwordHash');
 
@@ -90,11 +94,13 @@ describe('Auth (e2e)', () => {
 
   it('throttles repeated sign-in attempts', async () => {
     const statuses: number[] = [];
+
     for (let i = 0; i < 6; i++) {
       const res = await post('/auth/sign-in').send({
         email,
         password: 'errada-errada-1',
       });
+
       statuses.push(res.status);
     }
 

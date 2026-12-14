@@ -31,9 +31,11 @@ export const findPublishedEvents = (
   if (cursor) {
     qb.andWhere('(event.startsAt, event.id) > (:startsAt, :id)', cursor);
   }
+
   if (category) {
     qb.andWhere('event.category = :category', { category });
   }
+
   if (search) {
     qb.andWhere(
       `(unaccent(event.name) ILIKE unaccent(:q)

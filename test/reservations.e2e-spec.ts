@@ -16,6 +16,7 @@ describe('Reservations (e2e)', () => {
 
   const post = () =>
     request(origin).post('/reservations').set('Origin', origin);
+
   const validBody = { ticketTierId: randomUUID(), quantity: 2 };
 
   const signUp = async () => {
@@ -28,6 +29,7 @@ describe('Reservations (e2e)', () => {
         name: 'E2E',
       })
       .expect(201);
+
     return (res.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
   };
 
@@ -35,6 +37,7 @@ describe('Reservations (e2e)', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
+
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),
@@ -59,6 +62,7 @@ describe('Reservations (e2e)', () => {
 
   it('requires the Idempotency-Key header', async () => {
     const res = await post().set('Cookie', cookie).send(validBody).expect(400);
+
     expect(res.body.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
   });
 
@@ -68,6 +72,7 @@ describe('Reservations (e2e)', () => {
       .set('Idempotency-Key', '   ')
       .send(validBody)
       .expect(400);
+
     expect(res.body.code).toBe('IDEMPOTENCY_KEY_REQUIRED');
   });
 
@@ -77,6 +82,7 @@ describe('Reservations (e2e)', () => {
       .set('Idempotency-Key', 'k'.repeat(129))
       .send(validBody)
       .expect(400);
+
     expect(res.body.code).toBe('VALIDATION_FAILED');
   });
 
@@ -101,6 +107,7 @@ describe('Reservations (e2e)', () => {
       app,
       new DocumentBuilder().build(),
     );
+
     expect(
       Object.keys(document.paths['/reservations'].post!.responses),
     ).toEqual(expect.arrayContaining(['200', '201', '422']));
@@ -113,14 +120,17 @@ describe('Reservations (e2e)', () => {
          VALUES ('E2E', 'E2E', now() + interval '30 days', 'V', 'C', 'Cat', 'published')
          RETURNING id`,
       );
+
       const [tier] = await db.query<{ id: string }[]>(
         `INSERT INTO ticket_tiers (event_id, name, price, total_quantity, available)
          VALUES ($1, 'Pista', 100, $2, $2)
          RETURNING id`,
         [event.id, available],
       );
+
       return { eventId: event.id, tierId: tier.id };
     };
+
     const availableOf = async (tierId: string) =>
       (
         await db.query<{ available: number }[]>(
@@ -128,6 +138,7 @@ describe('Reservations (e2e)', () => {
           [tierId],
         )
       )[0].available;
+
     const hold = (ticketTierId: string, quantity: number) =>
       post()
         .set('Cookie', cookie)
@@ -146,6 +157,7 @@ describe('Reservations (e2e)', () => {
         status: 'pending',
       });
       const expiresAt = new Date(res.body.expiresAt).getTime();
+
       expect(expiresAt - before).toBeGreaterThanOrEqual(10 * 60 * 1000 - 1000);
       expect(expiresAt - before).toBeLessThanOrEqual(10 * 60 * 1000 + 5000);
       expect(await availableOf(tierId)).toBe(8);
@@ -153,6 +165,7 @@ describe('Reservations (e2e)', () => {
 
     it('answers TICKET_TIER_NOT_FOUND for an unknown tier', async () => {
       const res = await hold(randomUUID(), 1).expect(404);
+
       expect(res.body.code).toBe('TICKET_TIER_NOT_FOUND');
     });
 
@@ -163,15 +176,18 @@ describe('Reservations (e2e)', () => {
 
       expect(res.body.code).toBe('SOLD_OUT');
       expect(await availableOf(tierId)).toBe(1);
+
       const [{ count }] = await db.query<{ count: number }[]>(
         'SELECT count(*)::int AS count FROM reservations WHERE ticket_tier_id = $1',
         [tierId],
       );
+
       expect(count).toBe(0);
     });
 
     it('answers USER_EVENT_LIMIT_EXCEEDED past 6 tickets per event, even across tiers', async () => {
       const { eventId, tierId } = await createTier(20);
+
       const [otherTier] = await db.query<{ id: string }[]>(
         `INSERT INTO ticket_tiers (event_id, name, price, total_quantity, available)
          VALUES ($1, 'VIP', 300, 20, 20)
@@ -233,6 +249,7 @@ describe('Reservations (e2e)', () => {
         const { tierId } = await createTier(10);
         const { tierId: otherTierId } = await createTier(10);
         const key = randomUUID();
+
         await send(key, tierId, 2).expect(201);
 
         for (const res of [
@@ -241,6 +258,7 @@ describe('Reservations (e2e)', () => {
         ]) {
           expect(res.body.code).toBe('IDEMPOTENCY_KEY_REUSED');
         }
+
         expect(await availableOf(tierId)).toBe(8);
         expect(await availableOf(otherTierId)).toBe(10);
         expect(await countOf(otherTierId)).toBe(0);
@@ -260,6 +278,7 @@ describe('Reservations (e2e)', () => {
         const { tierId } = await createTier(10);
         const key = randomUUID();
         const first = await send(key, tierId, 4).expect(201);
+
         await send(randomUUID(), tierId, 2).expect(201);
 
         const replay = await send(key, tierId, 4).expect(200);
@@ -271,6 +290,7 @@ describe('Reservations (e2e)', () => {
         const { tierId } = await createTier(10);
         const key = randomUUID();
         const first = await send(key, tierId, 1).expect(201);
+
         await db.query(
           `UPDATE reservations SET status = 'expired' WHERE id = $1`,
           [first.body.id],
@@ -300,6 +320,7 @@ describe('Reservations (e2e)', () => {
       it('does not store a failed attempt under the key', async () => {
         const { tierId } = await createTier(1);
         const key = randomUUID();
+
         await send(key, tierId, 2).expect(409);
         await db.query(
           'UPDATE ticket_tiers SET available = 2, total_quantity = 2 WHERE id = $1',

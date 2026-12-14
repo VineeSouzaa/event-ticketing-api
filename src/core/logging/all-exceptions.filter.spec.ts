@@ -11,6 +11,7 @@ import { LogWriterService } from './log-writer.service';
 
 describe('AllExceptionsFilter', () => {
   const writeLog = jest.fn();
+
   const filter = new AllExceptionsFilter({
     writeLog,
   } as unknown as LogWriterService);
@@ -18,6 +19,7 @@ describe('AllExceptionsFilter', () => {
   const run = (exception: unknown) => {
     const json = jest.fn();
     const status = jest.fn().mockReturnValue({ json });
+
     const host = {
       switchToHttp: () => ({
         getRequest: () => ({
@@ -28,9 +30,11 @@ describe('AllExceptionsFilter', () => {
         getResponse: () => ({ status }),
       }),
     } as unknown as ArgumentsHost;
+
     correlationContext.run({ correlationId: 'c'.repeat(32) }, () =>
       filter.catch(exception, host),
     );
+
     return { status, body: json.mock.calls[0][0] as Record<string, unknown> };
   };
 

@@ -41,7 +41,9 @@ export class AuthController {
       body.password,
       body.name,
     );
+
     await this.signInService.signIn(user.id, { method: 'password' });
+
     return user;
   }
 
@@ -57,10 +59,13 @@ export class AuthController {
       body.email,
       body.password,
     );
+
     if (!user) {
       throw new UnauthorizedException('Invalid email or password');
     }
+
     await this.signInService.signIn(user.id, { method: 'password' });
+
     return user;
   }
 

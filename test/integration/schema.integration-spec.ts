@@ -14,6 +14,7 @@ describe('Schema Integration', () => {
 
   it('should be able to connect to the database', async () => {
     const res = await client.query<{ ok: number }>('SELECT 1 AS ok');
+
     expect(res.rows[0].ok).toBe(1);
   });
 

@@ -21,6 +21,7 @@ describe('Reservations under concurrency (e2e)', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
+
     app = moduleRef.createNestApplication();
     await app.init();
     db = app.get(DataSource);
@@ -38,6 +39,7 @@ describe('Reservations under concurrency (e2e)', () => {
        RETURNING id`,
       [faker.music.songName()],
     );
+
     return event.id;
   };
 
@@ -48,6 +50,7 @@ describe('Reservations under concurrency (e2e)', () => {
        RETURNING id`,
       [eventId, quantity],
     );
+
     return tier.id;
   };
 
@@ -61,15 +64,18 @@ describe('Reservations under concurrency (e2e)', () => {
         Array.from({ length: count }, () => faker.person.fullName()),
       ],
     );
+
     return rows.map((row) => row.id);
   };
 
   const settle = async <T>(promises: Promise<T>[]) => {
     const results = await Promise.allSettled(promises);
     const fulfilled = results.filter((r) => r.status === 'fulfilled');
+
     const rejected = results
       .filter((r) => r.status === 'rejected')
       .map((r) => r.reason as unknown);
+
     return { fulfilled, rejected };
   };
 
@@ -101,6 +107,7 @@ describe('Reservations under concurrency (e2e)', () => {
         GROUP BY t.id`,
       [tierId],
     );
+
     expect(row.available).toBeGreaterThanOrEqual(0);
     expect(row.available).toBe(row.total - row.held);
   };
@@ -158,6 +165,7 @@ describe('Reservations under concurrency (e2e)', () => {
 
     expect(rejected).toEqual([]);
     const results = fulfilled.map((r) => r.value);
+
     expect(results.filter((r) => !r.replayed)).toHaveLength(1);
     expect(new Set(results.map((r) => r.reservation.id)).size).toBe(1);
     expect(await availableOf(tierId)).toBe(99);
@@ -166,10 +174,12 @@ describe('Reservations under concurrency (e2e)', () => {
 
   it('keeps the counter reconciled after a mixed concurrent run (AC #4)', async () => {
     const eventId = await createEvent();
+
     const tierIds = [
       await createTier(eventId, 25),
       await createTier(eventId, 15),
     ];
+
     const users = await createUsers(15);
 
     const requests = users.flatMap((userId, i) =>
@@ -180,18 +190,22 @@ describe('Reservations under concurrency (e2e)', () => {
         }),
       ),
     );
+
     const { fulfilled, rejected } = await settle(requests);
 
     expect(fulfilled.length).toBeGreaterThan(0);
+
     for (const reason of rejected) {
       expect(reason).toBeInstanceOf(AppException);
       expect(['SOLD_OUT', 'USER_EVENT_LIMIT_EXCEEDED']).toContain(
         (reason as AppException).code,
       );
     }
+
     for (const tierId of tierIds) {
       await expectReconciled(tierId);
     }
+
     const [overLimit] = await db.query<{ count: number }[]>(
       `SELECT count(*)::int AS count FROM (
          SELECT r.user_id
@@ -203,6 +217,7 @@ describe('Reservations under concurrency (e2e)', () => {
        ) AS over`,
       [eventId],
     );
+
     expect(overLimit.count).toBe(0);
   });
 });

@@ -5,6 +5,7 @@ export default async function globalSetup() {
     startPostgres(),
     startMongo(),
   ]);
+
   process.env.DATABASE_URL = databaseUrl;
   process.env.MONGO_URL = mongoUrl;
   process.env.REDIS_URL = 'redis://localhost:6379';

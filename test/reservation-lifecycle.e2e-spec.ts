@@ -19,6 +19,7 @@ describe('Reservation lifecycle (e2e)', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
+
     app = moduleRef.createNestApplication({ rawBody: true });
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),
@@ -43,12 +44,14 @@ describe('Reservation lifecycle (e2e)', () => {
            RETURNING id`,
         )
       )[0].id;
+
     const [tier] = await db.query<{ id: string }[]>(
       `INSERT INTO ticket_tiers (event_id, name, price, total_quantity, available)
        VALUES ($1, 'Pista', 100, $2, $2)
        RETURNING id`,
       [event, quantity],
     );
+
     return tier.id;
   };
 
@@ -62,10 +65,12 @@ describe('Reservation lifecycle (e2e)', () => {
 
   const hold = async (tierId: string, quantity = 1, userId?: string) => {
     const owner = userId ?? (await createUser());
+
     const { reservation } = await service.createHold(owner, randomUUID(), {
       ticketTierId: tierId,
       quantity,
     });
+
     return { id: reservation.id, userId: owner };
   };
 
@@ -107,6 +112,7 @@ describe('Reservation lifecycle (e2e)', () => {
         GROUP BY t.id`,
       [tierId],
     );
+
     expect(row.available).toBe(row.expected);
   };
 
@@ -119,9 +125,11 @@ describe('Reservation lifecycle (e2e)', () => {
       reservationId,
       method: 'pix',
     });
+
     const timestamp = String(
       Math.floor(Date.now() / 1000) - (options.age ?? 0),
     );
+
     return request(origin)
       .post('/payments/webhook')
       .set('Content-Type', 'application/json')
@@ -142,6 +150,7 @@ describe('Reservation lifecycle (e2e)', () => {
       const tierId = await createTier(10);
       const due = await hold(tierId, 2);
       const fresh = await hold(tierId, 3);
+
       await makeDue(due.id);
 
       await Promise.all(Array.from({ length: 5 }, () => service.expireDue()));
@@ -167,6 +176,7 @@ describe('Reservation lifecycle (e2e)', () => {
     it('accepts a hold past its expiry that was not swept yet', async () => {
       const tierId = await createTier(10);
       const { id } = await hold(tierId);
+
       await makeDue(id);
 
       const res = await webhook(id).expect(200);
@@ -177,6 +187,7 @@ describe('Reservation lifecycle (e2e)', () => {
 
     it('keeps the first payment id on redelivery and on a second charge', async () => {
       const { id } = await hold(await createTier(10));
+
       await webhook(id, { paymentId: 'first' }).expect(200);
 
       await webhook(id, { paymentId: 'first' }).expect(200);
@@ -196,17 +207,20 @@ describe('Reservation lifecycle (e2e)', () => {
       ]) {
         expect(res.body.code).toBe('WEBHOOK_SIGNATURE_INVALID');
       }
+
       expect((await rowOf(id)).status).toBe('pending');
     });
 
     it('answers RESERVATION_NOT_FOUND for an unknown reservation', async () => {
       const res = await webhook(randomUUID()).expect(404);
+
       expect(res.body.code).toBe('RESERVATION_NOT_FOUND');
     });
 
     it('re-acquires stock for a late payment, once even if delivered concurrently', async () => {
       const tierId = await createTier(10);
       const { id } = await hold(tierId, 2);
+
       await expire(id);
 
       await Promise.all(
@@ -221,6 +235,7 @@ describe('Reservation lifecycle (e2e)', () => {
     it('requires a refund for a late payment when the tier sold out', async () => {
       const tierId = await createTier(1);
       const late = await hold(tierId);
+
       await expire(late.id);
       await hold(tierId);
 
@@ -233,6 +248,7 @@ describe('Reservation lifecycle (e2e)', () => {
     it('requires a refund for a late payment past the user limit', async () => {
       const tierId = await createTier(20);
       const late = await hold(tierId, 4);
+
       await expire(late.id);
       await hold(tierId, 4, late.userId);
 
@@ -246,6 +262,7 @@ describe('Reservation lifecycle (e2e)', () => {
     it('requires a refund for a payment after cancel', async () => {
       const tierId = await createTier(10);
       const { id, userId } = await hold(tierId);
+
       await service.cancel(userId, id);
 
       const res = await webhook(id, { paymentId: 'after-cancel' }).expect(200);
@@ -267,11 +284,14 @@ describe('Reservation lifecycle (e2e)', () => {
           name: 'E2E',
         })
         .expect(201);
+
       const cookie = (
         res.headers['set-cookie'] as unknown as string[]
       )[0].split(';')[0];
+
       return { cookie, userId: (res.body as { id: string }).id };
     };
+
     const cancel = (id: string, cookie: string) =>
       request(origin)
         .post(`/reservations/${id}/cancel`)
@@ -285,16 +305,20 @@ describe('Reservation lifecycle (e2e)', () => {
       const { id } = await hold(tierId, 2, owner.userId);
 
       const hidden = await cancel(id, stranger.cookie).expect(404);
+
       expect(hidden.body.code).toBe('RESERVATION_NOT_FOUND');
 
       const first = await cancel(id, owner.cookie).expect(200);
+
       await cancel(id, owner.cookie).expect(200);
       expect(first.body.status).toBe('cancelled');
       expect(await availableOf(tierId)).toBe(10);
 
       const paid = await hold(tierId, 1, owner.userId);
+
       await webhook(paid.id).expect(200);
       const refused = await cancel(paid.id, owner.cookie).expect(409);
+
       expect(refused.body.code).toBe('INVALID_RESERVATION_STATE');
       await expectReconciled(tierId);
     });
@@ -302,6 +326,7 @@ describe('Reservation lifecycle (e2e)', () => {
     it('rejects an id that is not a UUID', async () => {
       const { cookie } = await signUp();
       const res = await cancel('abc', cookie).expect(400);
+
       expect(res.body.code).toBe('VALIDATION_FAILED');
     });
   });
@@ -309,9 +334,11 @@ describe('Reservation lifecycle (e2e)', () => {
   describe('races', () => {
     it('has one winner between payment and sweep', async () => {
       const tierId = await createTier(100);
+
       const holds = await Promise.all(
         Array.from({ length: 30 }, () => hold(tierId)),
       );
+
       await makeDue(...holds.map((h) => h.id));
 
       await Promise.all([
@@ -322,15 +349,18 @@ describe('Reservation lifecycle (e2e)', () => {
       for (const { id } of holds) {
         expect((await rowOf(id)).status).toBe('paid');
       }
+
       expect(await availableOf(tierId)).toBe(70);
       await expectReconciled(tierId);
     });
 
     it('keeps the user limit when a late payment races a new hold', async () => {
       const tierId = await createTier(100);
+
       const late = await Promise.all(
         Array.from({ length: 15 }, () => hold(tierId, 4)),
       );
+
       await expire(...late.map((h) => h.id));
 
       await Promise.allSettled(
@@ -346,15 +376,18 @@ describe('Reservation lifecycle (e2e)', () => {
           GROUP BY user_id HAVING SUM(quantity) > 6`,
         [tierId],
       );
+
       expect(over).toEqual([]);
       await expectReconciled(tierId);
     });
 
     it('stays reconciled when cancel, payment and sweep collide', async () => {
       const tierId = await createTier(100);
+
       const holds = await Promise.all(
         Array.from({ length: 20 }, () => hold(tierId)),
       );
+
       await makeDue(...holds.map((h) => h.id));
 
       const results = await Promise.allSettled([
@@ -370,9 +403,11 @@ describe('Reservation lifecycle (e2e)', () => {
           });
         }
       }
+
       for (const { id } of holds) {
         expect(['paid', 'refund_required']).toContain((await rowOf(id)).status);
       }
+
       await expectReconciled(tierId);
     });
   });

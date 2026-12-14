@@ -73,20 +73,25 @@ export class ReservationsController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<ReservationDto> {
     const key = idempotencyKey?.trim();
+
     if (!key) {
       throw new AppException('IDEMPOTENCY_KEY_REQUIRED');
     }
+
     if (key.length > IDEMPOTENCY_KEY_MAX_LENGTH) {
       throw new AppException('VALIDATION_FAILED', {
         message: `Idempotency-Key must be at most ${IDEMPOTENCY_KEY_MAX_LENGTH} characters.`,
       });
     }
+
     const { reservation, replayed } = await this.reservationsService.createHold(
       user.id,
       key,
       body,
     );
+
     res.status(replayed ? HttpStatus.OK : HttpStatus.CREATED);
+
     return reservation;
   }
 

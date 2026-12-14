@@ -15,6 +15,7 @@ describe('ERRORS', () => {
 describe('AppException', () => {
   it('takes the status from the central map', () => {
     const error = new AppException('SOLD_OUT');
+
     expect(error.getStatus()).toBe(ERRORS.SOLD_OUT.status);
     expect(error.getResponse()).toEqual({
       statusCode: ERRORS.SOLD_OUT.status,
@@ -29,6 +30,7 @@ describe('AppException', () => {
       message: 'Only 2 left.',
       details: { available: 2 },
     });
+
     expect(error.getResponse()).toMatchObject({
       message: 'Only 2 left.',
       details: { available: 2 },
