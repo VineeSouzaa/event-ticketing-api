@@ -8,7 +8,10 @@ import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 
 import { AppModule } from '../src/app.module';
+import { correlationContext } from '../src/core/logging/correlation-context';
 import { LogEntry } from '../src/core/logging/log-entry.schema';
+import { signPayment } from '../src/reservations/payment-signature.guard';
+import { ReservationsService } from '../src/reservations/reservations.service';
 
 const CORRELATION_ID = /^[a-f0-9]{32}$/;
 
@@ -17,7 +20,9 @@ async function bootstrap() {
     imports: [AppModule],
   }).compile();
 
-  const app: INestApplication<App> = moduleRef.createNestApplication();
+  const app: INestApplication<App> = moduleRef.createNestApplication({
+    rawBody: true,
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),
@@ -134,6 +139,74 @@ describe('Structured logging (e2e)', () => {
     );
 
     expect(createdEntry?.correlationId).toBe(createCorrelationId);
+  });
+
+  it('links creation to payment through the webhook, which has its own correlationId', async () => {
+    const tierId = await createTier(db);
+    const created = await hold(origin, cookie, tierId).expect(201);
+    const reservationId = created.body.id as string;
+
+    const body = JSON.stringify({
+      paymentId: randomUUID(),
+      reservationId,
+      method: 'pix',
+    });
+
+    const timestamp = String(Math.floor(Date.now() / 1000));
+
+    const paid = await request(origin)
+      .post('/payments/webhook')
+      .set('Content-Type', 'application/json')
+      .set('x-payment-timestamp', timestamp)
+      .set(
+        'x-payment-signature',
+        signPayment(process.env.PAYMENT_WEBHOOK_SECRET!, timestamp, body),
+      )
+      .send(body)
+      .expect(200);
+
+    const entries = await waitForLogs({ reservationId }, 2);
+
+    const byEvent = (event: string) =>
+      entries.find((entry) => entry.event === event);
+
+    expect(byEvent('PENDING_RESERVATION_CREATED')?.correlationId).toBe(
+      created.headers['x-correlation-id'],
+    );
+    expect(byEvent('RESERVATION_PAID')?.correlationId).toBe(
+      paid.headers['x-correlation-id'],
+    );
+    expect(byEvent('RESERVATION_PAID')?.correlationId).not.toBe(
+      byEvent('PENDING_RESERVATION_CREATED')?.correlationId,
+    );
+  });
+
+  it('links creation to expiry, logged by a sweep with its own correlationId', async () => {
+    const tierId = await createTier(db);
+    const created = await hold(origin, cookie, tierId).expect(201);
+    const reservationId = created.body.id as string;
+
+    await db.query(
+      `UPDATE reservations SET expires_at = now() - interval '1 second' WHERE id = $1`,
+      [reservationId],
+    );
+
+    const sweepId = 'b'.repeat(32);
+
+    await correlationContext.run({ correlationId: sweepId }, () =>
+      app.get(ReservationsService).expireDue(),
+    );
+
+    const entries = await waitForLogs({ reservationId }, 2);
+
+    const expired = entries.find(
+      (entry) => entry.event === 'RESERVATION_EXPIRED',
+    );
+
+    expect(expired?.correlationId).toBe(sweepId);
+    expect(entries.map((entry) => entry.event)).toContain(
+      'PENDING_RESERVATION_CREATED',
+    );
   });
 
   it('accepts a valid x-correlation-id and ignores an invalid one', async () => {
