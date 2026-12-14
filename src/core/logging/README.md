@@ -6,6 +6,7 @@ chosen because logs are high-write-volume, schema-flexible per event type, effec
 and never joined relationally — a genuine fit for a document store, not an arbitrary one.
 
 Contains:
+
 - Correlation-ID middleware — generates or propagates an ID per request, so every log entry tied
   to one reservation's lifecycle (hold created → paid/expired) can be traced end to end.
 - The structured log writer itself (reservation attempts, cache hit/miss, hold-expiry events).

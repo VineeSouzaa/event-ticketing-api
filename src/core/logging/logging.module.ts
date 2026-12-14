@@ -1,9 +1,11 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { APP_FILTER } from '@nestjs/core';
 import { MongooseModule } from '@nestjs/mongoose';
 import { Env } from '../config/env.validation';
 import { LogEntry, LogEntrySchema } from './log-entry.schema';
 import { LogWriterService } from './log-writer.service';
+import { AllExceptionsFilter } from './all-exceptions.filter';
 import { CorrelationIdMiddleware } from './correlation-id.middleware';
 
 @Module({
@@ -19,7 +21,10 @@ import { CorrelationIdMiddleware } from './correlation-id.middleware';
       { name: LogEntry.name, schema: LogEntrySchema },
     ]),
   ],
-  providers: [LogWriterService],
+  providers: [
+    LogWriterService,
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
   exports: [LogWriterService],
 })
 export class LoggingModule implements NestModule {
