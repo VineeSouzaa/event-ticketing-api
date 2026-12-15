@@ -11,4 +11,5 @@ export default async function globalSetup() {
   process.env.REDIS_URL = 'redis://localhost:6379';
   process.env.PAYMENT_WEBHOOK_SECRET = 'e2e-webhook-secret-0123456789abcdef';
   process.env.HOLD_SWEEP_INTERVAL_MS = '3600000';
+  process.env.AUTH_THROTTLE_LIMIT = '5';
 }

@@ -1,4 +1,4 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
@@ -256,16 +256,19 @@ describe('Structured logging with MongoDB down (e2e)', () => {
   let origin: string;
   let db: DataSource;
   let cookie: string;
+  let errorSpy: jest.SpyInstance;
 
   beforeAll(async () => {
     ({ app, origin } = await bootstrap());
     db = app.get(DataSource);
     cookie = await signUp(origin);
     await app.get<Connection>(getConnectionToken()).close();
+    errorSpy = jest.spyOn(Logger.prototype, 'error').mockImplementation();
   });
 
   afterAll(async () => {
     await app.close();
+    errorSpy.mockRestore();
   });
 
   it('still creates, pays and cancels reservations without waiting on the log write', async () => {
