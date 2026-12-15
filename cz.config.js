@@ -34,6 +34,7 @@ module.exports = {
     'core/database',
     'core/cache',
     'core/logging',
+    'core/metrics',
     'core/realtime',
     'deps',
   ],

@@ -10,6 +10,7 @@ import { LoggingModule } from './core/logging/logging.module';
 import { EventsModule } from './events/events.module';
 import { ReservationsModule } from './reservations/reservations.module';
 import { TicketTierModule } from './ticket-tiers/ticket-tier.module';
+import { MetricsModule } from './core/metrics/metrics.module';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { TicketTierModule } from './ticket-tiers/ticket-tier.module';
     EventsModule,
     ReservationsModule,
     TicketTierModule,
+    MetricsModule,
   ],
   controllers: [AppController],
   providers: [AppService],
